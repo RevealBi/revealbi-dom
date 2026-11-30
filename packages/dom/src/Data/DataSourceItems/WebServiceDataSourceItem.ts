@@ -1,5 +1,6 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
 import { DataSource } from "../DataSource";
+import { WebServiceDataSource } from "../DataSources";
 import { RestDataSourceItem } from "./RestDataSourceItem";
 
 /**
@@ -13,12 +14,6 @@ export class WebServiceDataSourceItem extends RestDataSourceItem {
     constructor(title: string, dataSource: DataSource);
     constructor(title: string, urlOrDataSource?: string | DataSource, dataSource?: DataSource) {
         super(title, urlOrDataSource as string, dataSource as DataSource);
-
-        //keep the settings of the web service data source passed in, such as anonymous authentication
-        const source = typeof urlOrDataSource === "string" ? dataSource : urlOrDataSource;
-        if (source && this.resourceItemDataSource) {
-            this.resourceItemDataSource.properties = { ...source.properties, ...this.resourceItemDataSource.properties };
-        }
     }
 
     get url(): string {
@@ -32,5 +27,19 @@ export class WebServiceDataSourceItem extends RestDataSourceItem {
     protected override initializeResourceItem(title: string): void {
         super.initializeResourceItem(title);
         if (this.resourceItemDataSource) this.resourceItemDataSource.provider = DataSourceProvider.WebService;
+    }
+
+    //the resource item uses the web service data source itself, so settings made on it later, such as anonymous
+    //authentication, are saved too
+    protected override updateResourceItemDataSource(dataSource: DataSource): void {
+        const resource = this.create(WebServiceDataSource, dataSource);
+        if (resource !== dataSource) resource.properties = { ...dataSource.properties };
+        if (!resource.title) resource.title = this.resourceItem?.title;
+
+        const url = this.resourceItem?.properties["Url"];
+        if (url !== undefined) resource.url = url;
+
+        this.resourceItemDataSource = resource;
+        if (this.resourceItem) this.resourceItem.dataSource = resource;
     }
 }

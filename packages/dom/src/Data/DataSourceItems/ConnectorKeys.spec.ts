@@ -85,6 +85,27 @@ describe("connector keys and structure Reveal reads", () => {
         expect(item.url).toBe("https://example.com/orders.json");
     });
 
+    it("saves web service settings made after the item is built", () => {
+        const dataSource = new WebServiceDataSource("Web service");
+        const item = new WebServiceDataSourceItem("Orders", "https://example.com/orders.json", dataSource);
+        dataSource.useAnonymousAuthentication = true;
+
+        expect(save(item).resourceDataSource.Properties).toEqual({ Url: "https://example.com/orders.json", _rpUseAnonymousAuthentication: true });
+    });
+
+    it("keeps the JSON wrapper when a web service item's data source is assigned after construction", () => {
+        const dataSource = new WebServiceDataSource("Web service");
+        dataSource.useAnonymousAuthentication = true;
+        const item = new WebServiceDataSourceItem("Orders", "https://example.com/orders.json");
+        item.dataSource = dataSource;
+
+        const saved = save(item);
+        expect(saved.dataSource.Provider).toBe("JSON");
+        expect(saved.resourceItem.DataSourceId).toBe(dataSource.id);
+        expect(saved.resourceDataSource.Provider).toBe("WEBSERVICE");
+        expect(saved.resourceDataSource.Properties).toEqual({ Url: "https://example.com/orders.json", _rpUseAnonymousAuthentication: true });
+    });
+
     it("writes a Google Sheets item wrapping a Google Drive resource item with the spreadsheet id", () => {
         const item = new GoogleSheetsDataSourceItem("Orders", "spreadsheet-id");
         item.sheet = "Sheet1";
@@ -115,6 +136,21 @@ describe("connector keys and structure Reveal reads", () => {
         expect(saved.resourceDataSource.Id).toBe(dataSource.id);
         expect(saved.resourceDataSource.Provider).toBe("AMAZON_S3");
         expect(saved.resourceDataSource.Properties).toEqual({ awsAccountId: "123456789012", region: "us-east-1" });
+    });
+
+    it("keeps the JSON wrapper when an Amazon S3 item's data source is assigned after construction", () => {
+        const dataSource = new AmazonS3DataSource("S3");
+        dataSource.region = "us-east-1";
+        const item = new AmazonS3DataSourceItem("Orders", new AmazonS3DataSource("Other"));
+        item.key = "sales/orders.json";
+        item.dataSource = dataSource;
+
+        const saved = save(item);
+        expect(saved.dataSource.Provider).toBe("JSON");
+        expect(saved.resourceItem.Properties).toEqual({ key: "sales/orders.json" });
+        expect(saved.resourceItem.DataSourceId).toBe(dataSource.id);
+        expect(saved.resourceDataSource.Provider).toBe("AMAZON_S3");
+        expect(saved.resourceDataSource.Properties).toEqual({ region: "us-east-1" });
     });
 
     it("wraps an Amazon S3 CSV or Excel file in a CSV or Excel item", () => {

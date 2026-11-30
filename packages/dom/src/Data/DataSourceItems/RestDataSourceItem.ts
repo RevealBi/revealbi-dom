@@ -98,7 +98,7 @@ export class RestDataSourceItem extends DataSourceItem {
         if (this.parameters) this.parameters["config"] = buildJsonConfig(fields);
     }
 
-    private updateResourceItemDataSource(dataSource: DataSource): void {
+    protected updateResourceItemDataSource(dataSource: DataSource): void {
         if (!this.resourceItemDataSource) return;
 
         this.resourceItemDataSource.id = dataSource.id;

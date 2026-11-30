@@ -12,11 +12,20 @@ export class AmazonS3DataSourceItem extends DataSourceItem {
     constructor(title: string, dataSource: DataSource) {
         super(title, new JsonDataSource());
 
-        this.resourceItemDataSource = this.create(AmazonS3DataSource, dataSource ?? new DataSource());
-        if (!this.resourceItemDataSource.title) this.resourceItemDataSource.title = title;
         this.resourceItem = new DataSourceItem();
-        this.resourceItem.dataSource = this.resourceItemDataSource;
         this.resourceItem.title = title;
+        this.setResourceDataSource(dataSource ?? new DataSource());
+    }
+
+    /**
+     * Gets the data source (JSON, CSV or Excel) the item reads the file with. Setting it sets the Amazon S3 data source
+     * of the resource the item wraps, as passing it to the constructor does.
+     */
+    override get dataSource(): DataSource | null {
+        return super.dataSource;
+    }
+    override set dataSource(value: DataSource | null) {
+        this.setResourceDataSource(value ?? new DataSource());
     }
 
     get bucketName(): string {
@@ -37,15 +46,21 @@ export class AmazonS3DataSourceItem extends DataSourceItem {
 
     useCsv(): void {
         delete this.parameters["config"];
-        this.dataSource = new CsvDataSource();
+        super.dataSource = new CsvDataSource();
     }
 
     useExcel(sheet?: string): void {
         delete this.parameters["config"];
-        this.dataSource = new ExcelDataSource();
+        super.dataSource = new ExcelDataSource();
         if (sheet) {
             this.properties["Sheet"] = sheet;
         }
+    }
+
+    private setResourceDataSource(dataSource: DataSource): void {
+        this.resourceItemDataSource = this.create(AmazonS3DataSource, dataSource);
+        if (!this.resourceItemDataSource.title) this.resourceItemDataSource.title = this.resourceItem?.title;
+        if (this.resourceItem) this.resourceItem.dataSource = this.resourceItemDataSource;
     }
 
     //the JSON provider needs the column config to load the data, as for REST items
