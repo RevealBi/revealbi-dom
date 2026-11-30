@@ -87,6 +87,11 @@ export class DataSourceItem extends SchemaType {
         return this._dataSource;
     }
     set dataSource(value: DataSource | null) {
+        this.setDataSource(value);
+    }
+
+    // Subclasses can change what assigning `dataSource` means; the item's own initialization always sets the item's data source.
+    private setDataSource(value: DataSource | null) {
         this._dataSource = value;
         this.dataSourceId = value?.id;
     }
@@ -95,8 +100,7 @@ export class DataSourceItem extends SchemaType {
 
 
     private initialize(dataSource: DataSource, title: string) {
-        this.dataSource = this.createDataSourceInstance(dataSource);
-        this.initializeDataSource(this.dataSource, title);
+        this.initializeDataSource(this.createDataSourceInstance(dataSource), title);
         this.initializeDataSourceItem(title);
     }
 
@@ -105,8 +109,7 @@ export class DataSourceItem extends SchemaType {
     }
 
     protected initializeDataSource(dataSource: DataSource, title: string) {
-        this.dataSource = dataSource;
-        this.dataSourceId = dataSource.id;
+        this.setDataSource(dataSource);
 
         if (!dataSource.title) {
             dataSource.title = title;
