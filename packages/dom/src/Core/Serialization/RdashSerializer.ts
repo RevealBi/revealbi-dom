@@ -3,13 +3,16 @@ import { JsonConvert } from "./JsonConvert";
 import { RdashDocumentValidator } from "../Utilities/RdashDocumentValidator";
 import { unzip, zipSync } from "fflate";
 import { prepareModernDocument } from "./ModernDocumentWriter";
+import { LoadedDataSourceTypes } from "./LoadedDataSourceTypes";
 
 export class RdashSerializer {
     static _rdashJsonFileName = "Dashboard.json";
 
     static deserialize(input: string | Record<string, any>): RdashDocument {
-        return typeof input === "string" ? JsonConvert.deserialize(input, RdashDocument)
+        const document = typeof input === "string" ? JsonConvert.deserialize(input, RdashDocument)
             : JsonConvert.deserializeObject(input, RdashDocument);
+        LoadedDataSourceTypes.apply(document);
+        return document;
     }
 
     static serialize(document: RdashDocument): string {

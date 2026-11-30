@@ -1,0 +1,138 @@
+import { DataSourceProvider } from "../Constants/DataSourceProvider";
+import { DataSource } from "../../Data/DataSource";
+import { DataSourceItem } from "../../Data/DataSourceItem";
+import {
+    AmazonAthenaDataSource, AmazonRedshiftDataSource, AmazonS3DataSource, CsvDataSource, ExcelDataSource, GoogleBigQueryDataSource,
+    GoogleSheetsDataSource, HttpAnalysisServicesDataSource, JsonDataSource, LocalFileDataSource, MicrosoftAnalysisServicesDataSource,
+    MicrosoftAzureAnalysisServicesDataSource, MicrosoftAzureSqlServerDataSource, MicrosoftAzureSynapseAnalyticsDataSource,
+    MicrosoftSqlServerDataSource, MongoDbDataSource, MySqlDataSource, ODataDataSource, OracleDataSource, PostgreSqlDataSource,
+    RestDataSource, SnowflakeDataSource, WebServiceDataSource
+} from "../../Data/DataSources";
+import {
+    AmazonAthenaDataSourceItem, AmazonRedshiftDataSourceItem, AmazonS3DataSourceItem, GoogleBigQueryDataSourceItem, GoogleSheetsDataSourceItem,
+    MicrosoftAnalysisServicesDataSourceItem, MicrosoftAzureAnalysisServicesDataSourceItem, MicrosoftAzureSqlServerDataSourceItem,
+    MicrosoftAzureSynapseAnalyticsDataSourceItem, MicrosoftSqlServerDataSourceItem, MongoDbDataSourceItem, MySqlDataSourceItem,
+    ODataDataSourceItem, OracleDataSourceItem, PostgreSqlDataSourceItem, RestDataSourceItem, SnowflakeDataSourceItem, WebServiceDataSourceItem
+} from "../../Data/DataSourceItems";
+import { RdashDocument } from "../../RdashDocument";
+import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
+import { IField } from "../../Visualizations/Interfaces/IField";
+import { CloneUtility } from "../Utilities/CloneUtility";
+
+type Constructor<T> = abstract new (...args: any[]) => T;
+
+const dataSourceTypes: Partial<Record<string, Constructor<DataSource>>> = {
+    [DataSourceProvider.AmazonAthena]: AmazonAthenaDataSource,
+    [DataSourceProvider.AmazonRedshift]: AmazonRedshiftDataSource,
+    [DataSourceProvider.AmazonS3]: AmazonS3DataSource,
+    [DataSourceProvider.CSV]: CsvDataSource,
+    [DataSourceProvider.GoogleBigQuery]: GoogleBigQueryDataSource,
+    [DataSourceProvider.GoogleSheets]: GoogleSheetsDataSource,
+    [DataSourceProvider.JSON]: JsonDataSource,
+    [DataSourceProvider.LocalFile]: LocalFileDataSource,
+    [DataSourceProvider.MicrosoftAnalysisServices]: MicrosoftAnalysisServicesDataSource,
+    [DataSourceProvider.MicrosoftAzureAnalysisServices]: MicrosoftAzureAnalysisServicesDataSource,
+    [DataSourceProvider.MicrosoftAzureSqlServer]: MicrosoftAzureSqlServerDataSource,
+    [DataSourceProvider.MicrosoftAzureSynapseAnalytics]: MicrosoftAzureSynapseAnalyticsDataSource,
+    [DataSourceProvider.MicrosoftExcel]: ExcelDataSource,
+    [DataSourceProvider.MicrosoftSqlServer]: MicrosoftSqlServerDataSource,
+    [DataSourceProvider.MongoDB]: MongoDbDataSource,
+    [DataSourceProvider.MySQL]: MySqlDataSource,
+    [DataSourceProvider.OData]: ODataDataSource,
+    [DataSourceProvider.Oracle]: OracleDataSource,
+    [DataSourceProvider.PostgreSQL]: PostgreSqlDataSource,
+    [DataSourceProvider.REST]: RestDataSource,
+    [DataSourceProvider.Snowflake]: SnowflakeDataSource,
+    [DataSourceProvider.WebService]: WebServiceDataSource,
+};
+
+const dataSourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> = {
+    [DataSourceProvider.AmazonAthena]: AmazonAthenaDataSourceItem,
+    [DataSourceProvider.AmazonRedshift]: AmazonRedshiftDataSourceItem,
+    [DataSourceProvider.AmazonS3]: AmazonS3DataSourceItem,
+    [DataSourceProvider.GoogleBigQuery]: GoogleBigQueryDataSourceItem,
+    [DataSourceProvider.GoogleSheets]: GoogleSheetsDataSourceItem,
+    [DataSourceProvider.MicrosoftAnalysisServices]: MicrosoftAnalysisServicesDataSourceItem,
+    [DataSourceProvider.MicrosoftAzureAnalysisServices]: MicrosoftAzureAnalysisServicesDataSourceItem,
+    [DataSourceProvider.MicrosoftAzureSqlServer]: MicrosoftAzureSqlServerDataSourceItem,
+    [DataSourceProvider.MicrosoftAzureSynapseAnalytics]: MicrosoftAzureSynapseAnalyticsDataSourceItem,
+    [DataSourceProvider.MicrosoftSqlServer]: MicrosoftSqlServerDataSourceItem,
+    [DataSourceProvider.MongoDB]: MongoDbDataSourceItem,
+    [DataSourceProvider.MySQL]: MySqlDataSourceItem,
+    [DataSourceProvider.OData]: ODataDataSourceItem,
+    [DataSourceProvider.Oracle]: OracleDataSourceItem,
+    [DataSourceProvider.PostgreSQL]: PostgreSqlDataSourceItem,
+    [DataSourceProvider.Snowflake]: SnowflakeDataSourceItem,
+    [DataSourceProvider.WebService]: WebServiceDataSourceItem,
+};
+
+// Items that the library writes as a wrapper around a resource item, keyed by the resource item's provider.
+const resourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> = {
+    [DataSourceProvider.REST]: RestDataSourceItem,
+};
+
+/**
+ * Gives a loaded document the connector classes Reveal picks from each data source's Provider, and gives each
+ * visualization's data source item the fields its visualizations declare, so a loaded item can build new visualizations.
+ * The objects keep their state as read from the file, so saving them writes the same JSON.
+ */
+export class LoadedDataSourceTypes {
+
+    static apply(document: RdashDocument): void {
+        const providers = new Map<string, string>();
+        for (const dataSource of document.dataSources) {
+            if (!dataSource) continue;
+            const type = this.dataSourceType(dataSource);
+            if (type) Object.setPrototypeOf(dataSource, type.prototype);
+            providers.set(dataSource.id, dataSource.provider);
+        }
+
+        const items = document.visualizations
+            .map(visualization => visualization.dataDefinition?.dataSourceItem)
+            .filter((item): item is DataSourceItem => !!item);
+        const fields = this.declaredFields(document);
+
+        for (const item of items) {
+            const type = item.resourceItem
+                ? resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""]
+                : dataSourceItemTypes[providers.get(item.dataSourceId ?? "") ?? ""];
+            if (type) Object.setPrototypeOf(item, type.prototype);
+
+            // Assigned to the backing field, because the setter of some items rewrites their parameters from the fields.
+            const declared = fields.get(this.itemKey(item));
+            if (declared) {
+                (item as unknown as { _fields: IField[] })._fields = declared.map(field => CloneUtility.clone(field));
+            }
+        }
+    }
+
+    private static dataSourceType(dataSource: DataSource): Constructor<DataSource> | undefined {
+        if (dataSource.provider === DataSourceProvider.MicrosoftAnalysisServices && dataSource.properties?.["Mode"] === "HTTP") {
+            return HttpAnalysisServicesDataSource;
+        }
+        return dataSourceTypes[dataSource.provider];
+    }
+
+    // The union by field name of the fields the visualizations declare for each item, the first declaration winning.
+    private static declaredFields(document: RdashDocument): Map<string, IField[]> {
+        const fields = new Map<string, IField[]>();
+        for (const visualization of document.visualizations) {
+            const dataDefinition = visualization.dataDefinition;
+            if (!(dataDefinition instanceof TabularDataDefinition) || !dataDefinition.dataSourceItem) continue;
+
+            const key = this.itemKey(dataDefinition.dataSourceItem);
+            const itemFields = fields.get(key) ?? [];
+            for (const field of dataDefinition.fields ?? []) {
+                if (field && !itemFields.some(existing => existing.fieldName === field.fieldName)) {
+                    itemFields.push(field);
+                }
+            }
+            fields.set(key, itemFields);
+        }
+        return fields;
+    }
+
+    private static itemKey(item: DataSourceItem): string {
+        return JSON.stringify([item.dataSourceId, item.id]);
+    }
+}
