@@ -7,7 +7,7 @@ import { XmlaDataDefinition } from "./DataDefinitions/XmlaDataDefinition";
 import { ChartType } from "./Enums";
 import { IDataDefinition } from "./Interfaces/IDataDefinition";
 import { IVisualization } from "./Interfaces/IVisualization";
-import { FieldBase } from "./Primitives";
+import { DateField, DateTimeField, FieldBase } from "./Primitives";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
 import { IFilter, DashboardDateFilter, DashboardDataFilter, DashboardDateFilterBinding, DashboardDataFilterBinding, BindingBase, VisualizationFilter } from "../Filters";
 
@@ -119,7 +119,7 @@ export abstract class VisualizationBase implements IVisualization {
 
     connectDashboardFilter(dashboardFilter: DashboardDateFilter | DashboardDataFilter, fieldName?: string): this {
         if (dashboardFilter instanceof DashboardDateFilter) {
-            this.filterBindings?.push(new DashboardDateFilterBinding(dashboardFilter, fieldName ?? "Date"))
+            this.filterBindings?.push(new DashboardDateFilterBinding(dashboardFilter, fieldName ?? this.getOnlyDateFieldName()))
         } else {
             const binding = fieldName ? new DashboardDataFilterBinding(dashboardFilter, fieldName) : new DashboardDataFilterBinding(dashboardFilter);
             this.filterBindings?.push(binding)
@@ -130,5 +130,17 @@ export abstract class VisualizationBase implements IVisualization {
     connectDashboardFilters(...dashboardFilters: (DashboardDateFilter | DashboardDataFilter)[]): this {
         dashboardFilters.forEach(filter => this.connectDashboardFilter(filter));
         return this;
+    }
+
+    private getOnlyDateFieldName(): string {
+        const fields = this.dataDefinition instanceof TabularDataDefinition
+            ? this.dataDefinition.fields
+            : this.dataDefinition?.dataSourceItem?.fields ?? [];
+        const dateFields = fields.filter(field => field instanceof DateField || field instanceof DateTimeField);
+        if (dateFields.length !== 1) {
+            const found = dateFields.length === 0 ? "has no date field" : `has ${dateFields.length} date fields`;
+            throw new Error(`Cannot connect a dashboard date filter to "${this.title}": its data source item ${found}. Pass the field name to connectDashboardFilter(filter, fieldName).`);
+        }
+        return dateFields[0].fieldName;
     }
 }

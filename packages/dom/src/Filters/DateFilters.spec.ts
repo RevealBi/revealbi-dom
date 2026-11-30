@@ -4,7 +4,7 @@ import { DashboardDateFilter, DateTimeFilter, XmlaDateFilter, DateFilterRule, Pe
     JsonConvert, FilterType, RdashDocument, DashboardDateFilterBinding, DashboardDateFilterBindingTarget,
     DateLinkFilter, GridVisualization, DataSourceItem, DateTimeField, VisualizationLinker,
     ColumnChartVisualization, DateDataField, NumberField, DateTimeFieldSettings, TextVisualization, DateField,
-    DateFormatting } from "../index";
+    DateFormatting, DashboardDataFilter, TextField, TextBoxVisualization } from "../index";
 import { DateRuleType } from "./Enums/DateRuleType";
 import { prepareModernDocument } from "../Core/Serialization/ModernDocumentWriter";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
@@ -352,6 +352,46 @@ describe("modern date-filter identity", () => {
         ]);
         const once = JSON.stringify(document); prepareModernDocument(document);
         expect(JSON.stringify(document)).toBe(once);
+    });
+});
+
+describe("connecting a dashboard date filter without a field name", () => {
+    const item = (...fields: DataSourceItem["fields"]) => {
+        const data = new DataSourceItem("Orders");
+        data.fields = fields;
+        return data;
+    };
+    const boundFields = (grid: GridVisualization) => (JsonConvert.serializeObject(grid) as any).DataSpec.Bindings.Bindings.map((b: any) => b.Source.FieldName);
+
+    it.each([DateField, DateTimeField])("binds the item's only date field (%o)", Type => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", item(new TextField("region"), new Type("order_date"), new NumberField("total")))
+            .connectDashboardFilter(date);
+        expect(boundFields(grid)).toEqual(["order_date"]);
+    });
+    it("binds the only date field for each date filter connected together with data filters", () => {
+        const orders = item(new TextField("region"), new DateField("order_date"), new NumberField("total"));
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const region = new DashboardDataFilter("region", "Region", orders);
+        const grid = new GridVisualization("Orders", orders).connectDashboardFilters(date, region);
+        expect(boundFields(grid)).toEqual(["order_date", "region"]);
+    });
+    it.each([
+        ["no date field", item(new TextField("region"), new NumberField("total"))],
+        ["more than one date field", dataSource()],
+    ])("throws asking for the field name when the item has %s", (_, data) => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        expect(() => new GridVisualization("Orders", data).connectDashboardFilter(date)).toThrow(/field name/);
+        expect(() => new GridVisualization("Orders", data).connectDashboardFilters(date)).toThrow(/field name/);
+    });
+    it("keeps binding an explicit field name", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", dataSource()).connectDashboardFilter(date, "ShippedOn");
+        expect(boundFields(grid)).toEqual(["ShippedOn"]);
+    });
+    it("still ignores a date filter on a visualization without filter bindings", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        expect(() => new TextBoxVisualization("Notes").connectDashboardFilters(date)).not.toThrow();
     });
 });
 
