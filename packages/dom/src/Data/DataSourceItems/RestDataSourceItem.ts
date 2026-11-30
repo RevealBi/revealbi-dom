@@ -83,7 +83,7 @@ export class RestDataSourceItem extends DataSourceItem {
     }
 
     protected override onFieldsPropertyChanged(fields: IField[]): void {
-        if (this.parameters) this.parameters["config"] = this.buildConfig(fields);
+        if (this.parameters) this.parameters["config"] = buildJsonConfig(fields);
     }
 
     private updateResourceItemDataSource(dataSource: DataSource): void {
@@ -96,34 +96,6 @@ export class RestDataSourceItem extends DataSourceItem {
         if (this.resourceItem) this.resourceItem.dataSourceId = this.resourceItemDataSource.id;
     }
 
-    private buildConfig(fields: IField[]): Record<string, any> {
-        const config: Record<string, any> = {};
-        const columnConfigs: ColumnConfig[] = [];
-
-        for (const field of fields) {
-            if (!field) continue;
-
-            const columnConfig = new ColumnConfig();
-            columnConfig.key = field.fieldName;
-            if ((field as any).dataType === DataType.Number) {
-                columnConfig.type = 1;
-            } else if ((field as any).dataType === DataType.Date) {
-                columnConfig.type = 2;
-            } else if ((field as any).dataType === DataType.DateTime) {
-                columnConfig.type = 3;
-            } else if ((field as any).dataType === DataType.Time) {
-                columnConfig.type = 4;
-            } else {
-                columnConfig.type = 0;
-            }
-            columnConfigs.push(columnConfig);
-        }
-
-        config["iterationDepth"] = 0;
-        config["columnsConfig"] = columnConfigs;
-        return config;
-    }
-
     private clearJsonConfig(): void {
         if (this.parameters && this.parameters["config"]) {
             delete this.parameters["config"];
@@ -133,4 +105,33 @@ export class RestDataSourceItem extends DataSourceItem {
     private addDashesToEnumName(name: string): string {
         return name.replace(/([A-Z])/g, '-$1').toLowerCase().replace(/^-/, '');
     }
+}
+
+/** The JSON provider's column config for the fields, which a JSON item needs to load its data. */
+export function buildJsonConfig(fields: IField[]): Record<string, any> {
+    const config: Record<string, any> = {};
+    const columnConfigs: ColumnConfig[] = [];
+
+    for (const field of fields) {
+        if (!field) continue;
+
+        const columnConfig = new ColumnConfig();
+        columnConfig.key = field.fieldName;
+        if ((field as any).dataType === DataType.Number) {
+            columnConfig.type = 1;
+        } else if ((field as any).dataType === DataType.Date) {
+            columnConfig.type = 2;
+        } else if ((field as any).dataType === DataType.DateTime) {
+            columnConfig.type = 3;
+        } else if ((field as any).dataType === DataType.Time) {
+            columnConfig.type = 4;
+        } else {
+            columnConfig.type = 0;
+        }
+        columnConfigs.push(columnConfig);
+    }
+
+    config["iterationDepth"] = 0;
+    config["columnsConfig"] = columnConfigs;
+    return config;
 }
