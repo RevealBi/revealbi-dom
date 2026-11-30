@@ -71,17 +71,17 @@ export abstract class CategoryVisualizationBase<TSettings extends VisualizationS
     }
 
     setCategory(field: string | DimensionDataField): this {
-        this.category = ColumnUtilities.createDimensionColumn(field);
+        this.category = this.createDimensionColumn(field);
         return this;
     }
 
     setLabel(field: string | DimensionDataField): this {
-        this.labels = ColumnUtilities.createDimensionColumns(field);
+        this.labels = this.createDimensionColumns(field);
         return this;
     }
 
     setLabels(...fields: (string | DimensionDataField)[]): this {
-        this.labels = ColumnUtilities.createDimensionColumns(...fields);
+        this.labels = this.createDimensionColumns(...fields);
         return this;
     }
 

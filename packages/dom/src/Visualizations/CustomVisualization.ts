@@ -48,22 +48,22 @@ export class CustomVisualization extends Visualization<CustomVisualizationSettin
     }
 
     setColumn(field: string | DimensionDataField): this {
-        this.columns = ColumnUtilities.createDimensionColumns(field);
+        this.columns = this.createDimensionColumns(field);
         return this;
     }
 
     setColumns(fields: (string | DimensionDataField)[]): this {
-        this.columns = ColumnUtilities.createDimensionColumns(...fields);
+        this.columns = this.createDimensionColumns(...fields);
         return this;
     }
 
     setRow(field: string | DimensionDataField): this {
-        this.rows = ColumnUtilities.createDimensionColumns(field);
+        this.rows = this.createDimensionColumns(field);
         return this;
     }
 
     setRows(...fields: (string | DimensionDataField)[]): this {
-        this.rows = ColumnUtilities.createDimensionColumns(...fields);
+        this.rows = this.createDimensionColumns(...fields);
         return this;
     }
 

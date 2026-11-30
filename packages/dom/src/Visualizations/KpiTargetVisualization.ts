@@ -50,7 +50,7 @@ export class KpiTargetVisualization extends Visualization<KpiTargetVisualization
     }
 
     setCategories(fields: (string | DimensionDataField)[]): this {            
-        this.categories = ColumnUtilities.createDimensionColumns(...fields);
+        this.categories = this.createDimensionColumns(...fields);
         return this;
     }
 

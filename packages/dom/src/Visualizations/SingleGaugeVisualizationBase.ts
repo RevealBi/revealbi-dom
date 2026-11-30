@@ -24,7 +24,7 @@ export abstract class SingleGaugeVisualizationBase<TSettings extends Visualizati
     }
 
     setLabel(field: string | DimensionDataField): this {
-        this.label = ColumnUtilities.createDimensionColumn(field);
+        this.label = this.createDimensionColumn(field);
         return this;
     }
 
