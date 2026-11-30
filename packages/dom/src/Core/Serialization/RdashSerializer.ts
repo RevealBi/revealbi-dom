@@ -82,9 +82,10 @@ export class RdashSerializer {
     static async uint8ArrayToJson(array: Uint8Array): Promise<string> {
         return new Promise<string>((resolve, reject) => {
             // Like Reveal.Sdk.Dom, take the first entry named Dashboard.json, in whatever folder of the zip it is.
+            // Folders may be separated by "\" (Windows PowerShell 5.1 Compress-Archive writes them that way).
             let entryName: string | undefined;
             const filter = (file: { name: string }) => {
-                if (entryName !== undefined || file.name.split("/").pop() !== this._rdashJsonFileName) return false;
+                if (entryName !== undefined || file.name.split(/[\\/]/).pop() !== this._rdashJsonFileName) return false;
                 entryName = file.name;
                 return true;
             };

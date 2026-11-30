@@ -65,6 +65,12 @@ describe("loading Dashboard.json", () => {
         expect(fromBlob.title).toBe("Sales");
     });
 
+    it("finds Dashboard.json in a folder written with a backslash", async () => {
+        // Windows PowerShell 5.1 Compress-Archive writes paths with backslashes.
+        const document = await RdashDocument.loadFromBuffer(zip({ "Sales\\Dashboard.json": dashboardJson("Sales") }));
+        expect(document.title).toBe("Sales");
+    });
+
     it("takes the first entry named Dashboard.json", async () => {
         const document = await RdashDocument.loadFromBuffer(zip({
             "readme.txt": "not a dashboard",
