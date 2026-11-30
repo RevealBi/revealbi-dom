@@ -93,9 +93,8 @@ export class LoadedDataSourceTypes {
         const fields = this.declaredFields(document);
 
         for (const item of items) {
-            const type = item.resourceItem
-                ? resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""]
-                : dataSourceItemTypes[providers.get(item.dataSourceId ?? "") ?? ""];
+            const type = (item.resourceItem && resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""])
+                ?? dataSourceItemTypes[providers.get(item.dataSourceId ?? "") ?? ""];
             if (type) Object.setPrototypeOf(item, type.prototype);
 
             // Assigned to the backing field, because the setter of some items rewrites their parameters from the fields.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    ColumnChartVisualization, DataSource, DataSourceItem, DateField, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
     MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, TextField
 } from "../../index";
 
@@ -85,6 +85,20 @@ describe("loading data sources and items", () => {
 
         expect(loaded.dataSources[0]).toBeInstanceOf(HttpAnalysisServicesDataSource);
         expect((loaded.dataSources[0] as HttpAnalysisServicesDataSource).url).toBe("https://ssas.example.com");
+    });
+
+    it("creates an item from its own data source's provider when its resource item isn't a wrapper the library writes", () => {
+        const json = dashboard([widget("a", "sheet", "sheets", [field("Region", "String")])]);
+        json.DataSources = [
+            { _type: "DataSourceType", Id: "sheets", Provider: "GOOGLESHEETLOCALFILEPROVIDER", Description: "Sheets", Subtitle: "", Properties: {} },
+            { _type: "DataSourceType", Id: "drive", Provider: "GOOGLEDRIVEPROVIDER", Description: "Drive", Subtitle: "", Properties: {} },
+        ];
+        json.Widgets[0].DataSpec.DataSourceItem.ResourceItem = { _type: "DataSourceItemType", Id: "sheet", Title: "sheet", DataSourceId: "drive", HasTabularData: true, HasAsset: false, Properties: { Identifier: "abc" }, Parameters: {} };
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect(itemOf(loaded, 0)).toBeInstanceOf(GoogleSheetsDataSourceItem);
+        expect(loaded.dataSources[0]).toBeInstanceOf(GoogleSheetsDataSource);
+        expect(Object.getPrototypeOf(loaded.dataSources[1])).toBe(DataSource.prototype);
     });
 
     it("creates a REST item from its resource item's provider", () => {
