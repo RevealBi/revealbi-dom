@@ -17,22 +17,34 @@ export abstract class ConditionalFormattingBase<TBand extends Band> {
         this.middleBand.value = 50.0;
         this.lowerBand.color = BandColor.Red;
 
-        this.bands = [this.upperBand, this.middleBand, this.lowerBand];
+        this.bandList = [this.upperBand, this.middleBand, this.lowerBand];
     }
 
+    private bandList: TBand[];
+
     @JsonProperty("Bands", { converter: bandConverter})
-    private bands: TBand[] = [];
+    private get bands(): TBand[] | undefined {
+        return this.writesBands() ? this.bandList : undefined;
+    }
+    private set bands(value: TBand[]) {
+        this.bandList = value;
+    }
 
     upperBand: TBand;
     middleBand: TBand;
     lowerBand: TBand;
 
     get valueComparisonType(): any {
-        return this.bands[0].valueComparisonType;
+        return this.bandList[0].valueComparisonType;
     }
     set valueComparisonType(value: any) {
-        this.bands.forEach((item) => (item.valueComparisonType = value));
+        this.bandList.forEach((item) => (item.valueComparisonType = value));
     }
 
     protected abstract createBand() : TBand;
+
+    /** Whether the bands are written to the dashboard. */
+    protected writesBands(): boolean {
+        return true;
+    }
 }
