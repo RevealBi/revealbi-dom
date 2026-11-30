@@ -17,7 +17,6 @@ import {
 import { RdashDocument } from "../../RdashDocument";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
 import { IField } from "../../Visualizations/Interfaces/IField";
-import { CloneUtility } from "../Utilities/CloneUtility";
 
 type Constructor<T> = abstract new (...args: any[]) => T;
 
@@ -100,7 +99,7 @@ export class LoadedDataSourceTypes {
             // Assigned to the backing field, because the setter of some items rewrites their parameters from the fields.
             const declared = fields.get(this.itemKey(item));
             if (declared) {
-                (item as unknown as { _fields: IField[] })._fields = declared.map(field => CloneUtility.clone(field));
+                (item as unknown as { _fields: IField[] })._fields = declared.map(field => this.fieldIdentity(field));
             }
         }
     }
@@ -129,6 +128,18 @@ export class LoadedDataSourceTypes {
             fields.set(key, itemFields);
         }
         return fields;
+    }
+
+    // A new field with only what identifies the field in the data, so a visualization's own state (label, filter,
+    // formatting, sorting) doesn't reach visualizations built from the item.
+    private static fieldIdentity(field: IField): IField {
+        const identity = new (field.constructor as new (fieldName: string) => IField)(field.fieldName) as IField & Record<string, any>;
+        const source = field as IField & Record<string, any>;
+        identity.dataType = source.dataType;
+        identity.isCalculated = field.isCalculated;
+        identity.expression = field.expression;
+        identity.tableAlias = source.tableAlias;
+        return identity;
     }
 
     private static itemKey(item: DataSourceItem): string {

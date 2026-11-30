@@ -66,6 +66,26 @@ describe("loading data sources and items", () => {
         expect(itemOf(loaded, 0).fields[0]).not.toBe((loaded.visualizations[0].dataDefinition as any).fields[0]);
     });
 
+    it("gives an item only the identity of each field, so another visualization's label, filter and sorting don't reach new visualizations", () => {
+        const labeled = { ...field("Region", "String"), FieldLabel: "Area", UserCaption: "Area", Sorting: "Asc",
+            Filter: { _type: "StringFilterType", RuleType: "Contains", Value: "North" } };
+        const calculated = { ...field("Margin", "Number"), IsCalculated: true, Expression: "[Total] * 0.2", FieldLabel: "Profit", UserCaption: "Profit" };
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(dashboard([
+            widget("a", "orders", "sql", [labeled, field("Total", "Number"), calculated]),
+            widget("b", "orders", "sql", [field("Region", "String"), field("Total", "Number")]),
+        ])));
+
+        loaded.visualizations.push(new ColumnChartVisualization("c", itemOf(loaded, 1)).setLabel("Region").setValue("Margin"));
+        const fields: any[] = (loaded.toJson() as any).Widgets[2].DataSpec.Fields;
+        const region = fields.find(json => json.FieldName === "Region");
+        const margin = fields.find(json => json.FieldName === "Margin");
+
+        expect(region.FieldLabel).toBe("Region");
+        expect(region.Filter).toBeUndefined();
+        expect(region.Sorting).toBe("None");
+        expect(margin).toMatchObject({ FieldType: "Number", IsCalculated: true, Expression: "[Total] * 0.2", FieldLabel: "Margin" });
+    });
+
     it("keeps the base classes for a provider without a connector class", () => {
         const json = dashboard([widget("a", "orders", "sql", [field("Region", "String")])]);
         json.DataSources[0].Provider = "SOME_FUTURE_PROVIDER";
