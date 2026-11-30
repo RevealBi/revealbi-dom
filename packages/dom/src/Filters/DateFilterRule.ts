@@ -64,6 +64,7 @@ export class DateFilterRule {
     /**
      * Inclusive range of calendar dates; null/undefined endpoints leave that side unrestricted.
      * Each endpoint uses the Date's local year, month and day, so `new Date(2026, 0, 1)` means 1 January 2026 in any time zone.
+     * A Date that is exactly UTC midnight (`new Date("2026-01-01")`, `Date.UTC(2026, 0, 1)`) keeps its UTC date instead.
      */
     static custom(from?: Date | null, to?: Date | null): DateFilterRule {
         for (const date of [from, to]) {
@@ -76,8 +77,12 @@ export class DateFilterRule {
         return new DateFilterRule({ ruleType: DateRuleType.CustomRange, includeToday: true,
             customDateRange: new DateRange(start, end) });
     }
-    /** The Date's local calendar date as UTC midnight, which is how the range is written. */
+    /**
+     * The Date's calendar date as UTC midnight, which is how the range is written. A Date that already is UTC midnight
+     * (a date-only string, or Date.UTC) is a UTC date and is kept; any other Date gives its local calendar date.
+     */
     private static calendarDate(date: Date): Date {
+        if (date.getTime() % 86400000 === 0) return new Date(date.getTime());
         const utc = new Date(0);
         utc.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
         return utc;

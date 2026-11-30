@@ -157,6 +157,18 @@ describe("DateFilterRule parity", () => {
             if (original === undefined) delete process.env["TZ"]; else process.env["TZ"] = original;
         }
     });
+    it.each([["Asia/Tokyo", -540], ["UTC", 0], ["America/Los_Angeles", 480]])("keeps the UTC date of a custom range built from UTC midnight in %s", (zone, offset) => {
+        const original = process.env["TZ"];
+        process.env["TZ"] = zone;
+        try {
+            expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(offset);
+            const rule = DateFilterRule.custom(new Date("2026-01-01"), new Date(Date.UTC(2026, 5, 30)));
+            const range = wire(new DashboardDateFilter(rule)).CustomDateRange;
+            expect([range.From.value, range.To.value]).toEqual(["2026-01-01T00:00:00.000Z", "2026-06-30T00:00:00.000Z"]);
+        } finally {
+            if (original === undefined) delete process.env["TZ"]; else process.env["TZ"] = original;
+        }
+    });
     it.each([DateTimeFilter, XmlaDateFilter])("activates field filtering and clears selected values", Type => {
         const filter = JsonConvert.deserializeObject<DateTimeFilter | XmlaDateFilter>({ FilterType: "SelectedValues", SelectedValues: [], RuleType: "Today" }, Type);
         expect(filter.filterType).toBe(FilterType.SelectedValues);
