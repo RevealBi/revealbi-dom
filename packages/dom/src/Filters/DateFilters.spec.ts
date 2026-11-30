@@ -384,6 +384,11 @@ describe("connecting a dashboard date filter without a field name", () => {
         expect(() => new GridVisualization("Orders", data).connectDashboardFilter(date)).toThrow(/field name/);
         expect(() => new GridVisualization("Orders", data).connectDashboardFilters(date)).toThrow(/field name/);
     });
+    it("binds the date field named Date when the item has several date fields", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", item(new DateTimeField("ShipDate"), new DateField("Date"))).connectDashboardFilter(date);
+        expect(boundFields(grid)).toEqual(["Date"]);
+    });
     it("keeps binding an explicit field name", () => {
         const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
         const grid = new GridVisualization("Orders", dataSource()).connectDashboardFilter(date, "ShippedOn");

@@ -137,8 +137,13 @@ export abstract class VisualizationBase implements IVisualization {
             ? this.dataDefinition.fields
             : this.dataDefinition?.dataSourceItem?.fields ?? [];
         const dateFields = fields.filter(field => field instanceof DateField || field instanceof DateTimeField);
+        if (dateFields.length > 1) {
+            // Without a field name, a date filter used to bind a field called "Date": keep doing that when the item has one.
+            const named = dateFields.find(field => field.fieldName === "Date");
+            if (named) return named.fieldName;
+        }
         if (dateFields.length !== 1) {
-            const found = dateFields.length === 0 ? "has no date field" : `has ${dateFields.length} date fields`;
+            const found = dateFields.length === 0 ? "has no date field" : `has ${dateFields.length} date fields and none is named "Date"`;
             throw new Error(`Cannot connect a dashboard date filter to "${this.title}": its data source item ${found}. Pass the field name to connectDashboardFilter(filter, fieldName).`);
         }
         return dateFields[0].fieldName;
