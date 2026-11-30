@@ -2,6 +2,7 @@ import { DataSource } from "../../Data/DataSource";
 import { DataSourceItem } from "../../Data/DataSourceItem";
 import { RdashDocument } from "../../RdashDocument";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
+import { XmlaDataDefinition } from "../../Visualizations/DataDefinitions/XmlaDataDefinition";
 import { DashboardDateFilter } from "../../Filters/DashboardDateFilter";
 
 export class RdashDocumentValidator {
@@ -24,8 +25,9 @@ export class RdashDocumentValidator {
 
                 this.fixFields(tdd);
                 this.fixDataSources(document, tdd.dataSourceItem, dataSources);
+            } else if (visualization.dataDefinition instanceof XmlaDataDefinition && visualization.dataDefinition.dataSourceItem) {
+                this.fixDataSources(document, visualization.dataDefinition.dataSourceItem, dataSources);
             }
-            // TODO: handle XmlaDataDefinition
         }
 
         this.updateDocumentDataSources(document, dataSources);
