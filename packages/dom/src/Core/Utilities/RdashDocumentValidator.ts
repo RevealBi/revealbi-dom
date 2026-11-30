@@ -1,6 +1,7 @@
 import { DataSource } from "../../Data/DataSource";
 import { DataSourceItem } from "../../Data/DataSourceItem";
 import { RdashDocument } from "../../RdashDocument";
+import { ResourceDataDefinition } from "../../Visualizations/DataDefinitions/ResourceDataDefinition";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
 import { DashboardDateFilter } from "../../Filters/DashboardDateFilter";
 
@@ -15,15 +16,17 @@ export class RdashDocumentValidator {
         const dataSources: Record<string, DataSource> = {};
 
         for (const visualization of document.visualizations) {
-            if (visualization.dataDefinition instanceof TabularDataDefinition) {
-                const tdd = visualization.dataDefinition;
-
-                if (!tdd.dataSourceItem) {
+            const dataDefinition = visualization.dataDefinition;
+            if (dataDefinition instanceof TabularDataDefinition || dataDefinition instanceof ResourceDataDefinition) {
+                if (!dataDefinition.dataSourceItem) {
                     throw new Error(`DataSourceItem for visualization ${visualization.title} is null.`);
                 }
 
-                this.fixFields(tdd);
-                this.fixDataSources(document, tdd.dataSourceItem, dataSources);
+                if (dataDefinition instanceof TabularDataDefinition) {
+                    this.fixFields(dataDefinition);
+                }
+
+                this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
             }
             // TODO: handle XmlaDataDefinition
         }
