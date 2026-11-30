@@ -80,8 +80,10 @@ export class RdashDocumentValidator {
     }
 
     private static updateDocumentDataSources(document: RdashDocument, dataSources: Record<string, DataSource>): void {
-        const allDataSources = document.dataSources ? [...document.dataSources, ...Object.values(dataSources)] : Object.values(dataSources);
-        document.dataSources = allDataSources;
+        // Skip data sources the document already has (added by hand, or by an earlier serialization), so none is written twice.
+        const existing = document.dataSources ?? [];
+        const existingIds = new Set(existing.map(dataSource => dataSource.id));
+        document.dataSources = [...existing, ...Object.values(dataSources).filter(dataSource => !existingIds.has(dataSource.id))];
     }
 
     private static reorderDashboardFilters(document: RdashDocument): void {
