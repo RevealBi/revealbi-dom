@@ -40,7 +40,7 @@ export class TimeSeriesVisualization extends Visualization<TimeSeriesVisualizati
     }
 
     setCategory(field: string | DimensionDataField): this {            
-        this.category = ColumnUtilities.createDimensionColumn(field);
+        this.category = this.createDimensionColumn(field);
         return this;
     }
 
