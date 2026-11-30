@@ -363,7 +363,7 @@ describe("connecting a dashboard date filter without a field name", () => {
     };
     const boundFields = (grid: GridVisualization) => (JsonConvert.serializeObject(grid) as any).DataSpec.Bindings.Bindings.map((b: any) => b.Source.FieldName);
 
-    it.each([DateField, DateTimeField])("binds the item's only date field (%o)", Type => {
+    it.each([["DateField", DateField], ["DateTimeField", DateTimeField]] as const)("binds the item's only date field (%s)", (_, Type) => {
         const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
         const grid = new GridVisualization("Orders", item(new TextField("region"), new Type("order_date"), new NumberField("total")))
             .connectDashboardFilter(date);
