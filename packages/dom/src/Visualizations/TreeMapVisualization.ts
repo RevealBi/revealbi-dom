@@ -34,12 +34,12 @@ export class TreeMapVisualization extends Visualization<TreeMapVisualizationSett
     }
 
     setLabel(field: string | DimensionDataField): this {
-        this.labels = ColumnUtilities.createDimensionColumns(field);
+        this.labels = this.createDimensionColumns(field);
         return this;
     }
 
     setLabels(...fields: (string | DimensionDataField)[]): this {
-        this.labels = ColumnUtilities.createDimensionColumns(...fields);
+        this.labels = this.createDimensionColumns(...fields);
         return this;
     }
 
