@@ -21,6 +21,8 @@ export { KpiGoalPeriod } from './KpiGoalPeriod';
 export { KpiTimePeriod } from './KpiTimePeriod';
 export { LabelDisplayMode } from "./LabelDisplayMode";
 export { LargeNumberFormat } from './LargeNumberFormat';
+export { LegendAlignment } from './LegendAlignment';
+export { LegendLocation } from './LegendLocation';
 export { LinkFilterType } from './LinkFilterType';
 export { LinkTriggerType } from './LinkTriggerType';
 export { LinkType } from './LinkType';
