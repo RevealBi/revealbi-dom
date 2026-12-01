@@ -34,11 +34,20 @@ describe("large number format", () => {
         expect(roundTrip({ ...legacy, MKFormat: "K", ApplyMkFormat: true }).MKFormat).toBe("K");
     });
 
+    it("reads a null MKFormat like a missing one", () => {
+        expect(roundTrip({ ...legacy, MKFormat: null, ApplyMkFormat: true }).MKFormat).toBe("Auto");
+    });
+
+    it.each([["none", LargeNumberFormat.None], ["auto", LargeNumberFormat.Auto]])("reads the lowercase %s written by earlier versions", (written, value) => {
+        expect(JsonConvert.deserializeObject({ ...legacy, MKFormat: written }, NumberFormatting).largeNumberFormat).toBe(value);
+        expect(roundTrip({ ...legacy, MKFormat: written }).MKFormat).toBe(value);
+    });
+
     it.each(Object.entries(LargeNumberFormat))("writes %s with the spelling Reveal reads", (name, value) => {
         const formatting = new NumberFormatting();
         formatting.largeNumberFormat = value;
         const json = JsonConvert.serializeObject(formatting);
-        expect(json.MKFormat).toBe(name);
+        expect(json["MKFormat"]).toBe(name);
         expect(JsonConvert.deserializeObject(json, NumberFormatting).largeNumberFormat).toBe(value);
     });
 });
