@@ -11,11 +11,12 @@ export class OracleDataSource extends HostDataSource {
     }
 
     get service(): string {
-        return this.properties["Service"];
+        return this.properties["SERVICE_NAME"] ?? this.properties["Service"];
     }
 
     set service(value: string) {
-        this.properties["Service"] = value;
+        this.properties["SERVICE_NAME"] = value;
+        delete this.properties["Service"];
     }
 
     get sid(): string {

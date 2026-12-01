@@ -30,6 +30,18 @@ export class RestDataSourceItem extends DataSourceItem {
     // A copy takes its state from the source, not from a new resource item and data source.
     static { registerJsonFactory(this, () => Object.setPrototypeOf(new DataSourceItem(), RestDataSourceItem.prototype)); }
 
+    /**
+     * Gets the data source (JSON, CSV or Excel) the item reads the REST response with. Setting it sets the data source
+     * of the REST resource the item wraps, as passing it to the constructor does.
+     */
+    override get dataSource(): DataSource | null {
+        return super.dataSource;
+    }
+    override set dataSource(value: DataSource | null) {
+        this._internalDataSource = value ?? new DataSource();
+        this.updateResourceItemDataSource(this._internalDataSource);
+    }
+
     get isAnonymous(): boolean {
         return this.resourceItemDataSource?.properties["_rpUseAnonymousAuthentication"];
     }
@@ -61,13 +73,13 @@ export class RestDataSourceItem extends DataSourceItem {
 
     useCsv(): void {
         this.clearJsonConfig();
-        this.dataSource = new CsvDataSource();
+        super.dataSource = new CsvDataSource();
         if (this.resourceItemDataSource) this.resourceItemDataSource.properties["Result-Type"] = ".csv";
     }
 
     useExcel(sheet?: string, fileType: ExcelFileType = ExcelFileType.Xlsx): void {
         this.clearJsonConfig();
-        this.dataSource = new ExcelDataSource();
+        super.dataSource = new ExcelDataSource();
 
         const fileExt = fileType === ExcelFileType.Xlsx ? ".xlsx" : ".xls";
         if (this.resourceItemDataSource) this.resourceItemDataSource.properties["Result-Type"] = fileExt;
