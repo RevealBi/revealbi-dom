@@ -11,10 +11,11 @@ export class ODataDataSource extends WebServiceDataSource {
     }
 
     get usePreemptiveAuthentication(): boolean {
-        return this.properties["UsePreemptiveAuthentication"];
+        return this.properties["_rpUsePreemptiveAuthentication"] ?? this.properties["UsePreemptiveAuthentication"];
     }
 
     set usePreemptiveAuthentication(value: boolean) {
-        this.properties["UsePreemptiveAuthentication"] = value;
+        this.properties["_rpUsePreemptiveAuthentication"] = value;
+        delete this.properties["UsePreemptiveAuthentication"];
     }
 }

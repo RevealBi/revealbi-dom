@@ -11,18 +11,20 @@ export class AmazonS3DataSource extends DataSource {
     }
 
     get accountId(): string {
-        return this.properties["AccountId"];
+        return this.properties["awsAccountId"] ?? this.properties["AccountId"];
     }
 
     set accountId(value: string) {
-        this.properties["AccountId"] = value;
+        this.properties["awsAccountId"] = value;
+        delete this.properties["AccountId"];
     }
 
     get region(): string {
-        return this.properties["Region"];
+        return this.properties["region"] ?? this.properties["Region"];
     }
 
     set region(value: string) {
-        this.properties["Region"] = value;
+        this.properties["region"] = value;
+        delete this.properties["Region"];
     }
 }

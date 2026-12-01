@@ -11,10 +11,11 @@ export class GoogleBigQueryDataSource extends DatabaseDataSource {
     }
 
     get projectId(): string {
-        return this.properties["ProjectId"];
+        return this.properties["projectId"] ?? this.properties["ProjectId"];
     }
 
     set projectId(value: string) {
-        this.properties["ProjectId"] = value;
+        this.properties["projectId"] = value;
+        delete this.properties["ProjectId"];
     }
 }

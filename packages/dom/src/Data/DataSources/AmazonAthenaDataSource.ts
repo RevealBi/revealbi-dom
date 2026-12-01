@@ -11,34 +11,38 @@ export class AmazonAthenaDataSource extends DatabaseDataSource {
     }
 
     get dataCatalog(): string {
-        return this.properties["DataCatalog"];
+        return this.properties["dataCatalog"] ?? this.properties["DataCatalog"];
     }
 
     set dataCatalog(value: string) {
-        this.properties["DataCatalog"] = value;
+        this.properties["dataCatalog"] = value;
+        delete this.properties["DataCatalog"];
     }
 
     get outputLocation(): string {
-        return this.properties["OutputLocation"];
+        return this.properties["outputLocation"] ?? this.properties["OutputLocation"];
     }
 
     set outputLocation(value: string) {
-        this.properties["OutputLocation"] = value;
+        this.properties["outputLocation"] = value;
+        delete this.properties["OutputLocation"];
     }
 
     get region(): string {
-        return this.properties["Region"];
+        return this.properties["region"] ?? this.properties["Region"];
     }
 
     set region(value: string) {
-        this.properties["Region"] = value;
+        this.properties["region"] = value;
+        delete this.properties["Region"];
     }
 
     get workgroup(): string {
-        return this.properties["Workgroup"];
+        return this.properties["workgroup"] ?? this.properties["Workgroup"];
     }
 
     set workgroup(value: string) {
-        this.properties["Workgroup"] = value;
+        this.properties["workgroup"] = value;
+        delete this.properties["Workgroup"];
     }
 }
