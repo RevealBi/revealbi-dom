@@ -76,7 +76,9 @@ function prepareXmlaMembers(value: any): void {
 }
 
 function prepareTextFormatting(settings: WireObject | undefined, spec: WireObject): void {
-    if (!settings?.["SingleValueFormattingEnabled"]) return;
+    // Only text (single value) visualizations: gauges also carry the flag, but the editor keeps their bands
+    // in GaugeBands, so copying them into the value's conditional formatting would add something it never wrote.
+    if (!settings?.["SingleValueFormattingEnabled"] || settings["ViewType"] !== "SingleValue") return;
     const value = spec["Value"]?.[0];
     const measure = value?.SummarizationField ?? value?.XmlaMeasure;
     if (!measure || measure.ConditionalFormatting != null || !settings["GaugeBands"]) return;

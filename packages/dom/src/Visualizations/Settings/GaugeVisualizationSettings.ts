@@ -11,6 +11,11 @@ export class GaugeVisualizationSettings extends GaugeVisualizationSettingsBase<G
     @JsonProperty("Maximum", { type: Bound })
     maximum?: Bound;
 
+    // Whether formatting is applied to the value depending on the bands, as the Reveal editor writes it.
+    // Not modeled yet: kept as written. Reveal reads a missing value as true.
+    @JsonProperty("SingleValueFormattingEnabled")
+    private singleValueFormattingEnabled?: boolean;
+
     get valueComparisonType(): any {
         return this.bands[0].valueComparisonType;
     }
