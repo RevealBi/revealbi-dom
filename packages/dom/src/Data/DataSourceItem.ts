@@ -3,8 +3,11 @@ import { Guid } from "../Core/Guid";
 import { SchemaType } from "../Core/SchemaType";
 import { JsonProperty } from "../Core/Serialization/Decorators/JsonProperty";
 import { JsonRecord } from "../Core/Serialization/Interfaces/JsonRecord";
+import { CloneUtility } from "../Core/Utilities/CloneUtility";
 import { IField } from "../Visualizations/Interfaces/IField";
+import { JoinCondition } from "../Visualizations/Primitives/JoinCondition";
 import { DataSource } from "./DataSource";
+import { IProcessDataOnServer } from "./Interfaces/IProcessDataOnServer";
 
 export class DataSourceItem extends SchemaType {
     private _id: string = Guid.newGuid();
@@ -98,6 +101,69 @@ export class DataSourceItem extends SchemaType {
 
     resourceItemDataSource?: DataSource;
 
+    // The tables joined to this item. A visualization created from the item writes them as its AdditionalTables.
+    private joinTables: JoinTable[] = [];
+
+    /**
+     * Joins another data source item to this one, so a visualization created from this item can use the fields of both.
+     * The joined item's fields are added to this item's fields as `alias.fieldName`.
+     * @param alias The alias of the joined table, which prefixes its field names.
+     * @param leftFieldName The field of this item to join on. A field of a table joined before is written `alias.fieldName`.
+     * @param rightFieldName The field of the joined item to join on.
+     * @param dataSourceItem The data source item to join.
+     */
+    join(alias: string, leftFieldName: string, rightFieldName: string, dataSourceItem: DataSourceItem): void;
+    /**
+     * Joins another data source item to this one on one or more conditions, so a visualization created from this item can use the fields of both.
+     * The joined item's fields are added to this item's fields as `alias.fieldName`.
+     * @param alias The alias of the joined table, which prefixes its field names.
+     * @param joinConditions The fields to join on: the left field from this item, the right field from the joined item.
+     * @param dataSourceItem The data source item to join.
+     */
+    join(alias: string, joinConditions: JoinCondition[], dataSourceItem: DataSourceItem): void;
+    join(alias: string, leftOrConditions: string | JoinCondition[], rightOrItem: string | DataSourceItem, dataSourceItem?: DataSourceItem): void {
+        const conditions = typeof leftOrConditions === "string"
+            ? [new JoinCondition(leftOrConditions, rightOrItem as string)]
+            : leftOrConditions;
+        const joinedItem = (typeof leftOrConditions === "string" ? dataSourceItem : rightOrItem) as DataSourceItem;
+
+        disableProcessDataOnServer(this);
+        disableProcessDataOnServer(joinedItem);
+
+        const joinConditions = conditions.map(condition => new JoinCondition(
+            this.formatLeftJoinFieldName(condition.leftFieldName ?? ""),
+            formatRightJoinFieldName(condition.rightFieldName ?? "", alias)));
+
+        // A field already added, by joining the same alias before, is added once, as Reveal.Sdk.Dom writes it.
+        for (const field of CloneUtility.clone(joinedItem.fields)) {
+            field.fieldName = `${alias}.${field.fieldName}`;
+            (field as any)["tableAlias"] = alias;
+            if (!this.fields.some(existing => existing.fieldName === field.fieldName)) {
+                this.fields.push(field);
+            }
+        }
+
+        this.joinTables.push({ alias, joinConditions, dataSourceItem: joinedItem, fields: CloneUtility.clone(joinedItem.fields) });
+    }
+
+    // "[name]" and "alias.[name]" are kept as written, whatever dots the name has. A name that starts with the alias of a
+    // table joined before ("alias.name") is that table's field; any other name is a field of this item.
+    private formatLeftJoinFieldName(fieldName: string): string {
+        if (isBracketed(fieldName)) {
+            return fieldName;
+        }
+        for (const table of this.joinTables) {
+            const prefix = `${table.alias}.`;
+            if (fieldName.startsWith(`${prefix}[`) && fieldName.endsWith("]")) {
+                return fieldName;
+            }
+            if (fieldName.startsWith(prefix)) {
+                return `${prefix}[${fieldName.substring(prefix.length)}]`;
+            }
+        }
+        return `[${fieldName}]`;
+    }
+
 
     private initialize(dataSource: DataSource, title: string) {
         this.initializeDataSource(this.createDataSourceInstance(dataSource), title);
@@ -131,5 +197,39 @@ export class DataSourceItem extends SchemaType {
         newDataSource.subtitle = dataSource.subtitle;
         newDataSource.copySettingsFrom(dataSource);
         return newDataSource;
+    }
+}
+
+interface JoinTable {
+    alias: string;
+    joinConditions: JoinCondition[];
+    dataSourceItem: DataSourceItem;
+    fields: IField[];
+}
+
+function isBracketed(fieldName: string): boolean {
+    return fieldName.startsWith("[") && fieldName.endsWith("]");
+}
+
+// The right field always belongs to the joined table: "alias.[name]" is kept as written, "[name]" and "alias.name" become
+// "alias.[name]", and any other name is the field's whole name, whatever dots it has.
+function formatRightJoinFieldName(fieldName: string, alias: string): string {
+    const prefix = `${alias}.`;
+    if (fieldName.startsWith(`${prefix}[`) && fieldName.endsWith("]")) {
+        return fieldName;
+    }
+    if (isBracketed(fieldName)) {
+        return `${prefix}${fieldName}`;
+    }
+    if (fieldName.startsWith(prefix)) {
+        return `${prefix}[${fieldName.substring(prefix.length)}]`;
+    }
+    return `${prefix}[${fieldName}]`;
+}
+
+// Reveal joins the data itself, so neither item can have its query processed by the database.
+function disableProcessDataOnServer(dataSourceItem: DataSourceItem): void {
+    if ("processDataOnServer" in dataSourceItem) {
+        (dataSourceItem as DataSourceItem & IProcessDataOnServer).processDataOnServer = false;
     }
 }
