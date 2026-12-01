@@ -30,6 +30,17 @@ describe("gauge value formatting", () => {
         settingsJson(json).SingleValueFormattingEnabled = false;
         expect(settingsJson(roundTrip(json)).SingleValueFormattingEnabled).toBe(false);
     });
+
+    it.each(gauges)("keeps it turned on in a %s gauge without adding conditional formatting to its value", (_, type) => {
+        const gauge = document(type);
+        (gauge.visualizations[0] as any).setValue("Amount");
+        const json: any = gauge.toJson();
+        settingsJson(json).SingleValueFormattingEnabled = true;
+        const saved = roundTrip(json);
+        expect(settingsJson(saved).SingleValueFormattingEnabled).toBe(true);
+        expect(settingsJson(saved).GaugeBands).toHaveLength(3);
+        expect(saved.Widgets[0].VisualizationDataSpec.Value[0].SummarizationField).not.toHaveProperty("ConditionalFormatting");
+    });
 });
 
 describe("choropleth regions", () => {
