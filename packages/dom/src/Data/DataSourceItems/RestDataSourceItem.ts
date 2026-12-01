@@ -1,4 +1,5 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
+import { registerJsonFactory } from "../../Core/Serialization/JsonConstruction";
 import { DataType } from "../../Enums";
 import { IField } from "../../Visualizations";
 import { DataSource } from "../DataSource";
@@ -25,6 +26,9 @@ export class RestDataSourceItem extends DataSourceItem {
         }
         this.updateResourceItemDataSource(this._internalDataSource);
     }
+
+    // A copy takes its state from the source, not from a new resource item and data source.
+    static { registerJsonFactory(this, () => Object.setPrototypeOf(new DataSourceItem(), RestDataSourceItem.prototype)); }
 
     /**
      * Gets the data source (JSON, CSV or Excel) the item reads the REST response with. Setting it sets the data source

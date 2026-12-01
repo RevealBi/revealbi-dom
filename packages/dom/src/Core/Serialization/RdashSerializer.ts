@@ -3,12 +3,15 @@ import { JsonConvert } from "./JsonConvert";
 import { RdashDocumentValidator } from "../Utilities/RdashDocumentValidator";
 import { unzip, zipSync } from "fflate";
 import { prepareModernDocument } from "./ModernDocumentWriter";
+import { LoadedDataSourceTypes } from "./LoadedDataSourceTypes";
 
 export class RdashSerializer {
     static _rdashJsonFileName = "Dashboard.json";
 
     static deserialize(input: string | Record<string, any>): RdashDocument {
-        return JsonConvert.deserializeObject(typeof input === "string" ? this.parseJson(input) : input, RdashDocument);
+        const document = JsonConvert.deserializeObject(typeof input === "string" ? this.parseJson(input) : input, RdashDocument);
+        LoadedDataSourceTypes.apply(document);
+        return document;
     }
 
     // Reveal and Reveal.Sdk.Dom accept trailing commas in Dashboard.json, which JSON.parse rejects.

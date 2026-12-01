@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import {
+    ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, TextField
+} from "../../index";
+
+const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
+const fieldNames = (item: DataSourceItem) => item.fields.map(field => field.fieldName);
+
+const sqlDocument = () => {
+    const document = new RdashDocument("Orders");
+    const dataSource = new MicrosoftSqlServerDataSource("SQL");
+    dataSource.host = "db";
+    dataSource.database = "Sales";
+    const item = new MicrosoftSqlServerDataSourceItem("Orders", "orders", dataSource);
+    item.fields = [new TextField("region"), new DateField("order_date"), new NumberField("total")];
+    document.visualizations.push(new ColumnChartVisualization("c", item).setLabel("region").setValue("total"));
+    return document;
+};
+
+describe("loading data sources and items", () => {
+    it("creates the connector classes from the data source's Provider", () => {
+        const loaded = RdashDocument.loadFromJson(sqlDocument().toJsonString());
+        const item = itemOf(loaded, 0);
+
+        expect(loaded.dataSources[0]).toBeInstanceOf(MicrosoftSqlServerDataSource);
+        expect((loaded.dataSources[0] as MicrosoftSqlServerDataSource).host).toBe("db");
+        expect(item).toBeInstanceOf(MicrosoftSqlServerDataSourceItem);
+        expect((item as MicrosoftSqlServerDataSourceItem).table).toBe("orders");
+    });
+
+    it("creates the connector classes when loading an rdash file", async () => {
+        const loaded = await RdashDocument.loadFromBuffer(await sqlDocument().toBlob().arrayBuffer());
+        const item = itemOf(loaded, 0);
+
+        expect(loaded.dataSources[0]).toBeInstanceOf(MicrosoftSqlServerDataSource);
+        expect(item).toBeInstanceOf(MicrosoftSqlServerDataSourceItem);
+        expect(fieldNames(item)).toEqual(["region", "order_date", "total"]);
+    });
+
+    it("gives a loaded item the fields its visualization declares, so it builds new visualizations", () => {
+        const loaded = RdashDocument.loadFromJson(sqlDocument().toJsonString());
+        const item = itemOf(loaded, 0);
+
+        expect(fieldNames(item)).toEqual(["region", "order_date", "total"]);
+        expect(item.fields[2]).toBeInstanceOf(NumberField);
+        loaded.visualizations.push(new ColumnChartVisualization("c2", item).setLabel("region").setValue("total"));
+        const saved: any = loaded.toJson();
+        expect(saved.Widgets[1].DataSpec.Fields.map((field: any) => field.FieldName)).toEqual(["region", "order_date", "total"]);
+    });
+
+    it("gives an item the union by field name of the fields of every visualization using it, the first declaration winning", () => {
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(dashboard([
+            widget("a", "orders", "sql", [field("Region", "String"), field("Total", "Number")]),
+            widget("b", "orders", "sql", [field("Total", "String"), field("Date", "Date")]),
+            widget("c", "customers", "sql", [field("Name", "String")]),
+        ])));
+
+        for (const index of [0, 1]) {
+            const item = itemOf(loaded, index);
+            expect(fieldNames(item)).toEqual(["Region", "Total", "Date"]);
+            expect(item.fields[1]).toBeInstanceOf(NumberField);
+        }
+        expect(fieldNames(itemOf(loaded, 2))).toEqual(["Name"]);
+        expect(itemOf(loaded, 0).fields[0]).not.toBe(itemOf(loaded, 1).fields[0]);
+        expect(itemOf(loaded, 0).fields[0]).not.toBe((loaded.visualizations[0].dataDefinition as any).fields[0]);
+    });
+
+    it("gives an item only the identity of each field, so another visualization's label, filter and sorting don't reach new visualizations", () => {
+        const labeled = { ...field("Region", "String"), FieldLabel: "Area", UserCaption: "Area", Sorting: "Asc",
+            Filter: { _type: "StringFilterType", RuleType: "Contains", Value: "North" } };
+        const calculated = { ...field("Margin", "Number"), IsCalculated: true, Expression: "[Total] * 0.2", FieldLabel: "Profit", UserCaption: "Profit" };
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(dashboard([
+            widget("a", "orders", "sql", [labeled, field("Total", "Number"), calculated]),
+            widget("b", "orders", "sql", [field("Region", "String"), field("Total", "Number")]),
+        ])));
+
+        loaded.visualizations.push(new ColumnChartVisualization("c", itemOf(loaded, 1)).setLabel("Region").setValue("Margin"));
+        const fields: any[] = (loaded.toJson() as any).Widgets[2].DataSpec.Fields;
+        const region = fields.find(json => json.FieldName === "Region");
+        const margin = fields.find(json => json.FieldName === "Margin");
+
+        expect(region.FieldLabel).toBe("Region");
+        expect(region.Filter).toBeUndefined();
+        expect(region.Sorting).toBe("None");
+        expect(margin).toMatchObject({ FieldType: "Number", IsCalculated: true, Expression: "[Total] * 0.2", FieldLabel: "Margin" });
+    });
+
+    it("converts a loaded visualization to a grid with its own fields, not its item's", () => {
+        const document = sqlDocument();
+        const item = itemOf(document, 0);
+        const other = new ColumnChartVisualization("other", item).setLabel("region").setValue("total");
+        document.visualizations.push(other);
+        const json: any = document.toJson();
+        json.Widgets[0].DataSpec.Fields = json.Widgets[0].DataSpec.Fields.filter((field: any) => field.FieldName !== "order_date");
+        Object.assign(json.Widgets[0].DataSpec.Fields[0], { Sorting: "Asc", Filter: { _type: "StringFilterType", RuleType: "Contains", Value: "North" } });
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        loaded.visualizations.push(GridVisualization.from(loaded.visualizations[0])!);
+        const fields: any[] = (loaded.toJson() as any).Widgets[2].DataSpec.Fields;
+
+        expect(fieldNames(itemOf(loaded, 0))).toEqual(["region", "total", "order_date"]);
+        expect(fields.map(field => field.FieldName)).toEqual(["region", "total"]);
+        expect(fields[0].Filter).toMatchObject({ RuleType: "Contains", Value: "North" });
+        expect(fields[0].Sorting).toBe("Asc");
+    });
+
+    it("keeps the base classes for a provider without a connector class", () => {
+        const json = dashboard([widget("a", "orders", "sql", [field("Region", "String")])]);
+        json.DataSources[0].Provider = "SOME_FUTURE_PROVIDER";
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect(Object.getPrototypeOf(loaded.dataSources[0])).toBe(DataSource.prototype);
+        expect(Object.getPrototypeOf(itemOf(loaded, 0))).toBe(DataSourceItem.prototype);
+        expect(fieldNames(itemOf(loaded, 0))).toEqual(["Region"]);
+    });
+
+    it("creates the HTTP Analysis Services data source from its mode", () => {
+        const document = new RdashDocument("Cube");
+        const dataSource = new HttpAnalysisServicesDataSource("SSAS");
+        dataSource.url = "https://ssas.example.com";
+        document.dataSources.push(dataSource);
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+
+        expect(loaded.dataSources[0]).toBeInstanceOf(HttpAnalysisServicesDataSource);
+        expect((loaded.dataSources[0] as HttpAnalysisServicesDataSource).url).toBe("https://ssas.example.com");
+    });
+
+    it("creates an item from its own data source's provider when its resource item isn't a wrapper the library writes", () => {
+        const json = dashboard([widget("a", "sheet", "sheets", [field("Region", "String")])]);
+        json.DataSources = [
+            { _type: "DataSourceType", Id: "sheets", Provider: "GOOGLESHEETLOCALFILEPROVIDER", Description: "Sheets", Subtitle: "", Properties: {} },
+            { _type: "DataSourceType", Id: "drive", Provider: "GOOGLEDRIVEPROVIDER", Description: "Drive", Subtitle: "", Properties: {} },
+        ];
+        json.Widgets[0].DataSpec.DataSourceItem.ResourceItem = { _type: "DataSourceItemType", Id: "sheet", Title: "sheet", DataSourceId: "drive", HasTabularData: true, HasAsset: false, Properties: { Identifier: "abc" }, Parameters: {} };
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect(itemOf(loaded, 0)).toBeInstanceOf(GoogleSheetsDataSourceItem);
+        expect(loaded.dataSources[0]).toBeInstanceOf(GoogleSheetsDataSource);
+        expect(Object.getPrototypeOf(loaded.dataSources[1])).toBe(DataSource.prototype);
+    });
+
+    it("creates a REST item from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(restDocument().toJsonString());
+        const item = itemOf(loaded, 0) as RestDataSourceItem;
+
+        expect(item).toBeInstanceOf(RestDataSourceItem);
+        expect(item.uri).toBe("https://example.com/sales.json");
+        expect(Object.getPrototypeOf(item.resourceItem)).toBe(DataSourceItem.prototype);
+        expect(loaded.dataSources.find(dataSource => dataSource.id === "rest")).toBeInstanceOf(RestDataSource);
+        expect(fieldNames(item)).toEqual(["Region", "Total"]);
+    });
+
+    it("saves a loaded dashboard as it was read", () => {
+        for (const document of [sqlDocument(), restDocument()]) {
+            const json = document.toJsonString();
+            expect(RdashDocument.loadFromJson(json).toJsonString()).toBe(json);
+        }
+    });
+
+    it("imports a loaded REST visualization without adding data sources", () => {
+        const loaded = RdashDocument.loadFromJson(restDocument().toJsonString());
+        const target = new RdashDocument("Target");
+        target.import(loaded);
+
+        const saved: any = target.toJson();
+        expect(saved.DataSources.map((dataSource: any) => dataSource.Provider).sort()).toEqual(["JSON", "REST"]);
+        expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
+    });
+});
+
+function restDocument(): RdashDocument {
+    const rest = new RestDataSource("Sales API");
+    rest.id = "rest";
+    const item = new RestDataSourceItem("Sales", "https://example.com/sales.json", rest);
+    item.fields = [new TextField("Region"), new NumberField("Total")];
+    const document = new RdashDocument("Sales");
+    document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
+    return document;
+}
+
+function field(name: string, type: string) {
+    return { FieldName: name, FieldType: type, IsCalculated: false };
+}
+
+function widget(id: string, itemId: string, dataSourceId: string, fields: object[]) {
+    return {
+        _type: "WidgetType", Id: id, Title: id, RowSpan: 10, ColumnSpan: 10, IsTitleVisible: true,
+        DataSpec: {
+            _type: "TabularDataSpecType", IsTransposed: false, Expiration: 1440, Bindings: { Bindings: [] },
+            DataSourceItem: { _type: "DataSourceItemType", Id: itemId, Title: itemId, DataSourceId: dataSourceId, HasTabularData: true, HasAsset: false, Properties: { Table: itemId }, Parameters: {} },
+            Fields: fields,
+        },
+        VisualizationDataSpec: { _type: "GridVisualizationDataSpecType", Columns: [{ _type: "TabularColumnSpecType", FieldName: (fields[0] as any).FieldName }] },
+        VisualizationSettings: { _type: "GridVisualizationSettingsType", VisualizationType: "GRID" },
+    };
+}
+
+function dashboard(widgets: object[]): any {
+    return {
+        Title: "Loaded", FormatVersion: 8, ThemeName: "rvDashboardMountainTheme", UseAutoLayout: true,
+        DataSources: [{ _type: "DataSourceType", Id: "sql", Provider: "SQLSERVER", Description: "SQL", Subtitle: "", Properties: { Host: "db", Database: "Sales" } }],
+        Widgets: widgets,
+    };
+}
