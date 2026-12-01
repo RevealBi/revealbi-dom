@@ -78,14 +78,23 @@ export class VisualizationConverter {
     }
 
     private static extractColumns(sourceViz: IVisualization): TabularColumn[] | null {
-        const addedFieldNames = new Set<string>();
+        const columnsByFieldName = new Map<string, TabularColumn>();
         const columns: TabularColumn[] = [];
 
-        const addColumn = (fieldName: string | undefined) => {
-            if (fieldName && !addedFieldNames.has(fieldName)) {
-                columns.push(new TabularColumn(fieldName));
-                addedFieldNames.add(fieldName);
+        // A column is hidden only when every value the chart shows on its field is hidden.
+        const addColumn = (fieldName: string | undefined, isHidden: boolean = false) => {
+            if (!fieldName) {
+                return;
             }
+            const added = columnsByFieldName.get(fieldName);
+            if (added) {
+                added.isHidden = added.isHidden && isHidden;
+                return;
+            }
+            const column = new TabularColumn(fieldName);
+            column.isHidden = isHidden;
+            columns.push(column);
+            columnsByFieldName.set(fieldName, column);
         };
 
         const addDimensionColumns = (dims: DimensionColumn[] | undefined) => {
@@ -93,7 +102,7 @@ export class VisualizationConverter {
         };
 
         const addMeasureColumns = (measures: MeasureColumn[] | undefined) => {
-            measures?.forEach(measure => addColumn(measure.dataField?.fieldName));
+            measures?.forEach(measure => addColumn(measure.dataField?.fieldName, measure.dataField?.isHidden));
         };
 
         // Category-based visualizations
