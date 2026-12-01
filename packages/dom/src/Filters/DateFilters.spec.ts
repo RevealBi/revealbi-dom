@@ -4,7 +4,7 @@ import { DashboardDateFilter, DateTimeFilter, XmlaDateFilter, DateFilterRule, Pe
     JsonConvert, FilterType, RdashDocument, DashboardDateFilterBinding, DashboardDateFilterBindingTarget,
     DateLinkFilter, GridVisualization, DataSourceItem, DateTimeField, VisualizationLinker,
     ColumnChartVisualization, DateDataField, NumberField, DateTimeFieldSettings, TextVisualization, DateField,
-    DateFormatting } from "../index";
+    DateFormatting, DashboardDataFilter, TextField, TextBoxVisualization } from "../index";
 import { DateRuleType } from "./Enums/DateRuleType";
 import { prepareModernDocument } from "../Core/Serialization/ModernDocumentWriter";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
@@ -140,10 +140,34 @@ describe("DateFilterRule parity", () => {
         expect(() => DateFilterRule.next(1, "invalid" as PeriodType)).toThrow();
         expect(() => DateFilterRule.custom(new Date("invalid"), null)).toThrow();
         expect(() => DateFilterRule.custom(new Date("2026-02-01Z"), new Date("2026-01-01Z"))).toThrow();
-        const from = new Date("2026-01-01T00:00:00.000Z");
+        const from = new Date(2026, 0, 1);
         const rule = DateFilterRule.custom(from, null);
         from.setFullYear(2030);
         expect(wire(new DashboardDateFilter(rule)).CustomDateRange.From.value).toBe("2026-01-01T00:00:00.000Z");
+    });
+    it.each([["Asia/Tokyo", -540], ["UTC", 0], ["America/Los_Angeles", 480]])("writes the calendar dates of a custom range built from local dates in %s", (zone, offset) => {
+        const original = process.env["TZ"];
+        process.env["TZ"] = zone;
+        try {
+            expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(offset);
+            const rule = DateFilterRule.custom(new Date(2026, 0, 1), new Date(2026, 5, 30, 23, 59));
+            const range = wire(new DashboardDateFilter(rule)).CustomDateRange;
+            expect([range.From.value, range.To.value]).toEqual(["2026-01-01T00:00:00.000Z", "2026-06-30T00:00:00.000Z"]);
+        } finally {
+            if (original === undefined) delete process.env["TZ"]; else process.env["TZ"] = original;
+        }
+    });
+    it.each([["Asia/Tokyo", -540], ["UTC", 0], ["America/Los_Angeles", 480]])("keeps the UTC date of a custom range built from UTC midnight in %s", (zone, offset) => {
+        const original = process.env["TZ"];
+        process.env["TZ"] = zone;
+        try {
+            expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(offset);
+            const rule = DateFilterRule.custom(new Date("2026-01-01"), new Date(Date.UTC(2026, 5, 30)));
+            const range = wire(new DashboardDateFilter(rule)).CustomDateRange;
+            expect([range.From.value, range.To.value]).toEqual(["2026-01-01T00:00:00.000Z", "2026-06-30T00:00:00.000Z"]);
+        } finally {
+            if (original === undefined) delete process.env["TZ"]; else process.env["TZ"] = original;
+        }
     });
     it.each([DateTimeFilter, XmlaDateFilter])("activates field filtering and clears selected values", Type => {
         const filter = JsonConvert.deserializeObject<DateTimeFilter | XmlaDateFilter>({ FilterType: "SelectedValues", SelectedValues: [], RuleType: "Today" }, Type);
@@ -352,6 +376,51 @@ describe("modern date-filter identity", () => {
         ]);
         const once = JSON.stringify(document); prepareModernDocument(document);
         expect(JSON.stringify(document)).toBe(once);
+    });
+});
+
+describe("connecting a dashboard date filter without a field name", () => {
+    const item = (...fields: DataSourceItem["fields"]) => {
+        const data = new DataSourceItem("Orders");
+        data.fields = fields;
+        return data;
+    };
+    const boundFields = (grid: GridVisualization) => (JsonConvert.serializeObject(grid) as any).DataSpec.Bindings.Bindings.map((b: any) => b.Source.FieldName);
+
+    it.each([["DateField", DateField], ["DateTimeField", DateTimeField]] as const)("binds the item's only date field (%s)", (_, Type) => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", item(new TextField("region"), new Type("order_date"), new NumberField("total")))
+            .connectDashboardFilter(date);
+        expect(boundFields(grid)).toEqual(["order_date"]);
+    });
+    it("binds the only date field for each date filter connected together with data filters", () => {
+        const orders = item(new TextField("region"), new DateField("order_date"), new NumberField("total"));
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const region = new DashboardDataFilter("region", "Region", orders);
+        const grid = new GridVisualization("Orders", orders).connectDashboardFilters(date, region);
+        expect(boundFields(grid)).toEqual(["order_date", "region"]);
+    });
+    it.each([
+        ["no date field", item(new TextField("region"), new NumberField("total"))],
+        ["more than one date field", dataSource()],
+    ])("throws asking for the field name when the item has %s", (_, data) => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        expect(() => new GridVisualization("Orders", data).connectDashboardFilter(date)).toThrow(/field name/);
+        expect(() => new GridVisualization("Orders", data).connectDashboardFilters(date)).toThrow(/field name/);
+    });
+    it("binds the date field named Date when the item has several date fields", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", item(new DateTimeField("ShipDate"), new DateField("Date"))).connectDashboardFilter(date);
+        expect(boundFields(grid)).toEqual(["Date"]);
+    });
+    it("keeps binding an explicit field name", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        const grid = new GridVisualization("Orders", dataSource()).connectDashboardFilter(date, "ShippedOn");
+        expect(boundFields(grid)).toEqual(["ShippedOn"]);
+    });
+    it("still ignores a date filter on a visualization without filter bindings", () => {
+        const date = new DashboardDateFilter("Order date", DateFilterRule.allTime);
+        expect(() => new TextBoxVisualization("Notes").connectDashboardFilters(date)).not.toThrow();
     });
 });
 

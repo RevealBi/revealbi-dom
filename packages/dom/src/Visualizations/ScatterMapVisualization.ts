@@ -91,7 +91,7 @@ export class ScatterMapVisualization extends Visualization<ScatterMapVisualizati
     }
 
     setLabel(field: string | DimensionDataField): this {
-        this.label = ColumnUtilities.createDimensionColumn(field);
+        this.label = this.createDimensionColumn(field);
         return this;
     }
 

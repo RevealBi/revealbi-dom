@@ -11,18 +11,20 @@ export class WebServiceDataSource extends DataSource {
     }
 
     get url(): string {
-        return this.properties["URL"];
+        return this.properties["Url"] ?? this.properties["URL"];
     }
 
     set url(value: string) {
-        this.properties["URL"] = value;
+        this.properties["Url"] = value;
+        delete this.properties["URL"];
     }
 
     get useAnonymousAuthentication(): boolean {
-        return this.properties["UseAnonymousAuthentication"];
+        return this.properties["_rpUseAnonymousAuthentication"] ?? this.properties["UseAnonymousAuthentication"];
     }
 
     set useAnonymousAuthentication(value: boolean) {
-        this.properties["UseAnonymousAuthentication"] = value;
+        this.properties["_rpUseAnonymousAuthentication"] = value;
+        delete this.properties["UseAnonymousAuthentication"];
     }
 }

@@ -9,19 +9,30 @@ export class GoogleBigQueryDataSourceItem extends TableDataSourceItem {
     }
 
     get dataSetId(): string {
-        return this.properties["DataSetId"];
+        return this.properties["datasetId"] ?? this.properties["DataSetId"];
     }
 
     set dataSetId(value: string) {
-        this.properties["DataSetId"] = value;
+        this.properties["datasetId"] = value;
+        delete this.properties["DataSetId"];
     }
 
     get projectId(): string {
-        return this.properties["ProjectId"];
+        return this.properties["projectId"] ?? this.properties["ProjectId"];
     }
 
     set projectId(value: string) {
-        this.properties["ProjectId"] = value;
+        this.properties["projectId"] = value;
+        delete this.properties["ProjectId"];
+    }
+
+    override get table(): string {
+        return this.properties["tableId"] ?? this.properties["Table"];
+    }
+
+    override set table(value: string) {
+        this.properties["tableId"] = value;
+        delete this.properties["Table"];
     }
 
     protected override createDataSourceInstance(dataSource: DataSource): DataSource {

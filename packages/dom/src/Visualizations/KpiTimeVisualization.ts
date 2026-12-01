@@ -43,7 +43,7 @@ export class KpiTimeVisualization extends Visualization<KpiTimeVisualizationSett
     }
 
     setCategories(fields: (string | DimensionDataField)[]): this {            
-        this.categories = ColumnUtilities.createDimensionColumns(...fields);
+        this.categories = this.createDimensionColumns(...fields);
         return this;
     }
 

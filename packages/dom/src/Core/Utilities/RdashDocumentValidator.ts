@@ -3,6 +3,7 @@ import { DataSourceItem } from "../../Data/DataSourceItem";
 import { RdashDocument } from "../../RdashDocument";
 import { ResourceDataDefinition } from "../../Visualizations/DataDefinitions/ResourceDataDefinition";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
+import { XmlaDataDefinition } from "../../Visualizations/DataDefinitions/XmlaDataDefinition";
 import { DashboardDateFilter } from "../../Filters/DashboardDateFilter";
 
 export class RdashDocumentValidator {
@@ -27,8 +28,9 @@ export class RdashDocumentValidator {
                 }
 
                 this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
+            } else if (dataDefinition instanceof XmlaDataDefinition && dataDefinition.dataSourceItem) {
+                this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
             }
-            // TODO: handle XmlaDataDefinition
         }
 
         this.updateDocumentDataSources(document, dataSources);
@@ -81,8 +83,10 @@ export class RdashDocumentValidator {
     }
 
     private static updateDocumentDataSources(document: RdashDocument, dataSources: Record<string, DataSource>): void {
-        const allDataSources = document.dataSources ? [...document.dataSources, ...Object.values(dataSources)] : Object.values(dataSources);
-        document.dataSources = allDataSources;
+        // Skip data sources the document already has (added by hand, or by an earlier serialization), so none is written twice.
+        const existing = document.dataSources ?? [];
+        const existingIds = new Set(existing.map(dataSource => dataSource.id));
+        document.dataSources = [...existing, ...Object.values(dataSources).filter(dataSource => !existingIds.has(dataSource.id))];
     }
 
     private static reorderDashboardFilters(document: RdashDocument): void {

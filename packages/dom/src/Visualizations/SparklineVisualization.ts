@@ -42,12 +42,12 @@ export class SparklineVisualization extends Visualization<SparklineVisualization
     }
 
     setCategory(field: string | DimensionDataField): this {            
-        this.categories = ColumnUtilities.createDimensionColumns(field);
+        this.categories = this.createDimensionColumns(field);
         return this;
     }
 
     setCategories(fields: (string | DimensionDataField)[]): this {            
-        this.categories = ColumnUtilities.createDimensionColumns(...fields);
+        this.categories = this.createDimensionColumns(...fields);
         return this;
     }
 
