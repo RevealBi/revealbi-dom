@@ -7,7 +7,8 @@ import { XmlaDataDefinition } from "./DataDefinitions/XmlaDataDefinition";
 import { ChartType } from "./Enums";
 import { IDataDefinition } from "./Interfaces/IDataDefinition";
 import { IVisualization } from "./Interfaces/IVisualization";
-import { DateField, DateTimeField, FieldBase } from "./Primitives";
+import { DateField, DateTimeField, DimensionColumn, DimensionDataField, FieldBase } from "./Primitives";
+import { ColumnUtilities } from "./Utilities/ColumnUtilities";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
 import { IFilter, DashboardDateFilter, DashboardDataFilter, DashboardDateFilterBinding, DashboardDataFilterBinding, BindingBase, VisualizationFilter } from "../Filters";
 
@@ -98,6 +99,26 @@ export abstract class VisualizationBase implements IVisualization {
         if (this.dataDefinition instanceof TabularDataDefinition) {
             this.dataDefinition.fields = dataSourceItem.fields.map(field => CloneUtility.clone(field));
         }
+    }
+
+    /**
+     * Creates a dimension column for a label, row, column or category. A field bound by name that the
+     * data source item declares as a DateField becomes a date dimension with the default aggregation.
+     */
+    protected createDimensionColumn(field: string | DimensionDataField): DimensionColumn {
+        if (typeof field === "string" && this.isDateField(field)) {
+            return ColumnUtilities.createDateDimensionColumn(field);
+        }
+        return ColumnUtilities.createDimensionColumn(field);
+    }
+
+    protected createDimensionColumns(...fields: (string | DimensionDataField)[]): DimensionColumn[] {
+        return fields.map(field => this.createDimensionColumn(field));
+    }
+
+    private isDateField(fieldName: string): boolean {
+        return this.dataDefinition instanceof TabularDataDefinition
+            && this.dataDefinition.fields.some(field => field.fieldName === fieldName && field instanceof DateField);
     }
 
     setPosition(rowSpan: number, columnSpan: number): this {
