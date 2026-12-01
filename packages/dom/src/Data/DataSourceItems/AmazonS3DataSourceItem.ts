@@ -59,7 +59,7 @@ export class AmazonS3DataSourceItem extends DataSourceItem {
 
     private setResourceDataSource(dataSource: DataSource): void {
         this.resourceItemDataSource = this.create(AmazonS3DataSource, dataSource);
-        if (!this.resourceItemDataSource.title) this.resourceItemDataSource.title = this.resourceItem?.title;
+        if (!this.resourceItemDataSource.title && this.resourceItem?.title) this.resourceItemDataSource.title = this.resourceItem.title;
         if (this.resourceItem) this.resourceItem.dataSource = this.resourceItemDataSource;
     }
 

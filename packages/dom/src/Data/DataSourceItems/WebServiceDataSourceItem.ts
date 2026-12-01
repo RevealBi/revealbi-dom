@@ -34,7 +34,7 @@ export class WebServiceDataSourceItem extends RestDataSourceItem {
     protected override updateResourceItemDataSource(dataSource: DataSource): void {
         const resource = this.create(WebServiceDataSource, dataSource);
         if (resource !== dataSource) resource.properties = { ...dataSource.properties };
-        if (!resource.title) resource.title = this.resourceItem?.title;
+        if (!resource.title && this.resourceItem?.title) resource.title = this.resourceItem.title;
 
         const url = this.resourceItem?.properties["Url"];
         if (url !== undefined) resource.url = url;
