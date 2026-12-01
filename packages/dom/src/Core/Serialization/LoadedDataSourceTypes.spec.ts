@@ -86,6 +86,25 @@ describe("loading data sources and items", () => {
         expect(margin).toMatchObject({ FieldType: "Number", IsCalculated: true, Expression: "[Total] * 0.2", FieldLabel: "Margin" });
     });
 
+    it("converts a loaded visualization to a grid with its own fields, not its item's", () => {
+        const document = sqlDocument();
+        const item = itemOf(document, 0);
+        const other = new ColumnChartVisualization("other", item).setLabel("region").setValue("total");
+        document.visualizations.push(other);
+        const json: any = document.toJson();
+        json.Widgets[0].DataSpec.Fields = json.Widgets[0].DataSpec.Fields.filter((field: any) => field.FieldName !== "order_date");
+        Object.assign(json.Widgets[0].DataSpec.Fields[0], { Sorting: "Asc", Filter: { _type: "StringFilterType", RuleType: "Contains", Value: "North" } });
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        loaded.visualizations.push(GridVisualization.from(loaded.visualizations[0])!);
+        const fields: any[] = (loaded.toJson() as any).Widgets[2].DataSpec.Fields;
+
+        expect(fieldNames(itemOf(loaded, 0))).toEqual(["region", "total", "order_date"]);
+        expect(fields.map(field => field.FieldName)).toEqual(["region", "total"]);
+        expect(fields[0].Filter).toMatchObject({ RuleType: "Contains", Value: "North" });
+        expect(fields[0].Sorting).toBe("Asc");
+    });
+
     it("keeps the base classes for a provider without a connector class", () => {
         const json = dashboard([widget("a", "orders", "sql", [field("Region", "String")])]);
         json.DataSources[0].Provider = "SOME_FUTURE_PROVIDER";

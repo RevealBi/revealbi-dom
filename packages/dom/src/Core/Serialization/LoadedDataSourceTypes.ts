@@ -135,10 +135,10 @@ export class LoadedDataSourceTypes {
     private static fieldIdentity(field: IField): IField {
         const identity = new (field.constructor as new (fieldName: string) => IField)(field.fieldName) as IField & Record<string, any>;
         const source = field as IField & Record<string, any>;
-        identity.dataType = source.dataType;
+        identity["dataType"] = source["dataType"];
         identity.isCalculated = field.isCalculated;
         identity.expression = field.expression;
-        identity.tableAlias = source.tableAlias;
+        identity["tableAlias"] = source["tableAlias"];
         return identity;
     }
 
