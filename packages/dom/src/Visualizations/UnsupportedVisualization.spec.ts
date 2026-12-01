@@ -32,7 +32,7 @@ const dashboard = () => {
 };
 
 describe("a visualization the library can't read", () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it("doesn't stop the rest of the dashboard from loading", () => {
         const document = RdashDocument.loadFromJson(JSON.stringify(dashboard()));
