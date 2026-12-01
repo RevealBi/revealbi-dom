@@ -4,6 +4,8 @@ import { Reflection } from "./Utilities/Reflection";
 import { JsonRecord } from "./Interfaces/JsonRecord";
 import { PrimitiveArray } from "./Interfaces/PrimitiveArray";
 import { JsonPropertyOptions } from './Interfaces/JsonPropertyOptions';
+import { CloneUtility } from '../Utilities/CloneUtility';
+import { UnsupportedVisualization } from '../../Visualizations/UnsupportedVisualization';
 
 export class JsonConvert {
 
@@ -53,11 +55,22 @@ export class JsonConvert {
 
     static deserializeArray(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
         return value.map((item: any) => {
-            if (propertyOptions && propertyOptions.converter) {
-                type = propertyOptions.converter(item)
+            if (!propertyOptions?.fallback) {
+                return this.deserializeItem(item, propertyOptions, type);
             }
-            return this.deserializeObject(item, type)
+            try {
+                return this.deserializeItem(item, propertyOptions, type);
+            } catch (error) {
+                return propertyOptions.fallback(CloneUtility.clone(item), error);
+            }
         });
+    }
+
+    private static deserializeItem(item: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
+        if (propertyOptions && propertyOptions.converter) {
+            type = propertyOptions.converter(item)
+        }
+        return this.deserializeObject(item, type)
     }
 
     static deserializeValue(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
@@ -73,6 +86,10 @@ export class JsonConvert {
     }
 
     static serializeObject(instance: any): Record<string, any> {
+        if (instance instanceof UnsupportedVisualization) {
+            return CloneUtility.clone(instance.json);
+        }
+
         const json: Record<string, any> = {};
 
         // Starting with the instance itself, then move up the prototype chain.

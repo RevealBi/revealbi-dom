@@ -12,6 +12,7 @@ import { Theme } from "./Enums";
 import { DashboardFilter } from "./Filters/DashboardFilter";
 import { ImportOptions } from "./Primitives/Interfaces";
 import { IVisualization } from "./Visualizations/Interfaces/IVisualization";
+import { UnsupportedVisualization } from "./Visualizations/UnsupportedVisualization";
 
 /**
  * Represents a Reveal .rdash file.
@@ -86,8 +87,9 @@ export class RdashDocument {
 
     /**
      * Gets or sets the collection of visualizations that are displayed in the dashboard.
+     * A loaded visualization the library can't read is an `UnsupportedVisualization`, which is saved as it was read.
      */
-    @JsonProperty("Widgets", { converter: visualizationConverter })
+    @JsonProperty("Widgets", { converter: visualizationConverter, fallback: (json, error) => new UnsupportedVisualization(json, error instanceof Error ? error.message : String(error)) })
     visualizations: IVisualization[] = [];
 
     /***
