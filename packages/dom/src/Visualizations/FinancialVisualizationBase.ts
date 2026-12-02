@@ -2,7 +2,6 @@ import { JsonProperty } from "../Core/Serialization/Decorators/JsonProperty";
 import { DimensionColumn, MeasureColumn, DimensionDataField, NumberDataField, NumberFormatting } from "./Primitives";
 import { FinancialVisualizationSettingsBase } from "./Settings/FinancialVisualizationSettingsBase";
 import { Visualization } from "./Visualization";
-import { ColumnUtilities } from "./Utilities/ColumnUtilities";
 import { FinancialVisualizationDataSpec } from "./VisualizationSpecs/FinancialVisualizationDataSpec";
 
 export abstract class FinancialVisualizationBase<TSettings extends FinancialVisualizationSettingsBase> extends Visualization<TSettings> {
@@ -46,12 +45,12 @@ export abstract class FinancialVisualizationBase<TSettings extends FinancialVisu
     }
 
     setLabel(field: string | DimensionDataField): this {
-        this.labels = ColumnUtilities.createDimensionColumns(field);
+        this.labels = this.createDimensionColumns(field);
         return this;
     }
 
     setLabels(...fields: (string | DimensionDataField)[]): this {
-        this.labels = ColumnUtilities.createDimensionColumns(...fields);
+        this.labels = this.createDimensionColumns(...fields);
         return this;
     }
 

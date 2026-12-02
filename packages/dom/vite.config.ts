@@ -57,6 +57,8 @@ export default defineConfig({
       dir: '../../node_modules/.vitest/packages/dom',
     },
     environment: 'node',
+    // Tests switch process.env.TZ, which only takes effect in a process, not in a worker thread.
+    pool: 'forks',
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
 
     reporters: ['default'],

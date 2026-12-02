@@ -62,6 +62,10 @@ export abstract class FieldBase<TFilter extends IFilter> implements IField, IFie
     @JsonProperty("Properties", { type: JsonRecord })
     private properties?: Record<string, any>;
 
+    //the conditional formatting of a grid or single-row column, as the Reveal editor writes it - not modeled yet, so kept as written
+    @JsonProperty("ConditionalFormatting", { type: JsonRecord })
+    private conditionalFormatting?: Record<string, any>;
+
     //used when joining data from multiple sources
     @JsonProperty("TableAlias")
     private tableAlias?: string;

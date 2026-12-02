@@ -20,6 +20,7 @@ import { PivotVisualization } from "../../Visualizations/PivotVisualization";
 import { TimeSeriesVisualization } from "../../Visualizations/TimeSeriesVisualization";
 import { KpiTimeVisualization } from "../../Visualizations/KpiTimeVisualization";
 import { KpiTargetVisualization } from "../../Visualizations/KpiTargetVisualization";
+import { CloneUtility } from "./CloneUtility";
 
 export interface GridConversionOptions {
     includeAllFields?: boolean;
@@ -44,10 +45,6 @@ export class VisualizationConverter {
             return null;
         }
 
-        if (tabularDataDef.dataSourceItem.fields.length === 0) {
-            tabularDataDef.dataSourceItem.fields = tabularDataDef.fields;
-        }
-
         const columns = options?.includeAllFields 
             ? VisualizationConverter.extractAllFields(tabularDataDef)
             : VisualizationConverter.extractColumns(sourceViz);
@@ -61,6 +58,9 @@ export class VisualizationConverter {
             tabularDataDef.dataSourceItem
         );
 
+        // The grid keeps the source visualization's own fields (filters, formatting, sorting, calculated
+        // expressions), not the item's, which may be a loaded item's union of every visualization's fields.
+        (gridViz.dataDefinition as TabularDataDefinition).fields = tabularDataDef.fields.map(field => CloneUtility.clone(field));
         gridViz.columns = columns;
         gridViz.id = sourceViz.id;
         gridViz.backgroundColor = sourceViz.backgroundColor;

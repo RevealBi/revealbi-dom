@@ -7,7 +7,8 @@ import { XmlaDataDefinition } from "./DataDefinitions/XmlaDataDefinition";
 import { ChartType } from "./Enums";
 import { IDataDefinition } from "./Interfaces/IDataDefinition";
 import { IVisualization } from "./Interfaces/IVisualization";
-import { FieldBase } from "./Primitives";
+import { AdditionalTable, DateField, DateTimeField, DimensionColumn, DimensionDataField, FieldBase } from "./Primitives";
+import { ColumnUtilities } from "./Utilities/ColumnUtilities";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
 import { IFilter, DashboardDateFilter, DashboardDataFilter, DashboardDateFilterBinding, DashboardDataFilterBinding, BindingBase, VisualizationFilter } from "../Filters";
 
@@ -97,7 +98,38 @@ export abstract class VisualizationBase implements IVisualization {
         this.dataDefinition.dataSourceItem = dataSourceItem;
         if (this.dataDefinition instanceof TabularDataDefinition) {
             this.dataDefinition.fields = dataSourceItem.fields.map(field => CloneUtility.clone(field));
+            this.dataDefinition.additionalTables = dataSourceItem["joinTables"].map(joinTable => {
+                const dataDefinition = new TabularDataDefinition();
+                dataDefinition.dataSourceItem = joinTable.dataSourceItem;
+                dataDefinition.fields = CloneUtility.clone(joinTable.fields);
+
+                const additionalTable = new AdditionalTable();
+                additionalTable.alias = joinTable.alias;
+                additionalTable.dataDefinition = dataDefinition;
+                additionalTable.joinConditions = CloneUtility.clone(joinTable.joinConditions);
+                return additionalTable;
+            });
         }
+    }
+
+    /**
+     * Creates a dimension column for a label, row, column or category. A field bound by name that the
+     * data source item declares as a DateField becomes a date dimension with the default aggregation.
+     */
+    protected createDimensionColumn(field: string | DimensionDataField): DimensionColumn {
+        if (typeof field === "string" && this.isDateField(field)) {
+            return ColumnUtilities.createDateDimensionColumn(field);
+        }
+        return ColumnUtilities.createDimensionColumn(field);
+    }
+
+    protected createDimensionColumns(...fields: (string | DimensionDataField)[]): DimensionColumn[] {
+        return fields.map(field => this.createDimensionColumn(field));
+    }
+
+    private isDateField(fieldName: string): boolean {
+        return this.dataDefinition instanceof TabularDataDefinition
+            && this.dataDefinition.fields.some(field => field.fieldName === fieldName && field instanceof DateField);
     }
 
     setPosition(rowSpan: number, columnSpan: number): this {
@@ -119,7 +151,7 @@ export abstract class VisualizationBase implements IVisualization {
 
     connectDashboardFilter(dashboardFilter: DashboardDateFilter | DashboardDataFilter, fieldName?: string): this {
         if (dashboardFilter instanceof DashboardDateFilter) {
-            this.filterBindings?.push(new DashboardDateFilterBinding(dashboardFilter, fieldName ?? "Date"))
+            this.filterBindings?.push(new DashboardDateFilterBinding(dashboardFilter, fieldName ?? this.getOnlyDateFieldName()))
         } else {
             const binding = fieldName ? new DashboardDataFilterBinding(dashboardFilter, fieldName) : new DashboardDataFilterBinding(dashboardFilter);
             this.filterBindings?.push(binding)
@@ -130,5 +162,22 @@ export abstract class VisualizationBase implements IVisualization {
     connectDashboardFilters(...dashboardFilters: (DashboardDateFilter | DashboardDataFilter)[]): this {
         dashboardFilters.forEach(filter => this.connectDashboardFilter(filter));
         return this;
+    }
+
+    private getOnlyDateFieldName(): string {
+        const fields = this.dataDefinition instanceof TabularDataDefinition
+            ? this.dataDefinition.fields
+            : this.dataDefinition?.dataSourceItem?.fields ?? [];
+        const dateFields = fields.filter(field => field instanceof DateField || field instanceof DateTimeField);
+        if (dateFields.length > 1) {
+            // Without a field name, a date filter used to bind a field called "Date": keep doing that when the item has one.
+            const named = dateFields.find(field => field.fieldName === "Date");
+            if (named) return named.fieldName;
+        }
+        if (dateFields.length !== 1) {
+            const found = dateFields.length === 0 ? "has no date field" : `has ${dateFields.length} date fields and none is named "Date"`;
+            throw new Error(`Cannot connect a dashboard date filter to "${this.title}": its data source item ${found}. Pass the field name to connectDashboardFilter(filter, fieldName).`);
+        }
+        return dateFields[0].fieldName;
     }
 }
