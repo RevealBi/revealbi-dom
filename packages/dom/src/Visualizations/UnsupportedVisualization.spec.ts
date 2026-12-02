@@ -52,6 +52,19 @@ describe("a visualization the library can't read", () => {
         expect(widgets[2]).toEqual(unknownDataSpec());
     });
 
+    it("keeps keys named like Object members when loaded and saved", () => {
+        // Written as text: in an object literal, __proto__ would set the prototype instead of adding a key.
+        const extra = '{"constructor":"metadata","hasOwnProperty":false,"__proto__":{"Color":"red"}}';
+        const map = JSON.stringify(oldMap()).replace('"MapId":"USA"', `"MapId":"USA","Extra":${extra}`);
+        const json = JSON.stringify(dashboard()).replace(JSON.stringify(oldMap()), map);
+
+        const document = RdashDocument.loadFromJson(json);
+
+        expect(document.visualizations[0]).toBeInstanceOf(UnsupportedVisualization);
+        const widgets = (document.toJson() as Record<string, any>)["Widgets"];
+        expect(JSON.stringify(widgets[0])).toBe(map);
+    });
+
     it("says why the library can't read it", () => {
         const document = RdashDocument.loadFromJson(JSON.stringify(dashboard()));
 

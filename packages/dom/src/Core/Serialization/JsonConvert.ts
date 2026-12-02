@@ -4,7 +4,6 @@ import { Reflection } from "./Utilities/Reflection";
 import { JsonRecord } from "./Interfaces/JsonRecord";
 import { PrimitiveArray } from "./Interfaces/PrimitiveArray";
 import { JsonPropertyOptions } from './Interfaces/JsonPropertyOptions';
-import { CloneUtility } from '../Utilities/CloneUtility';
 import { UnsupportedVisualization } from '../../Visualizations/UnsupportedVisualization';
 
 /** A method a type can define to read wire keys it doesn't model as properties, such as legacy keys. */
@@ -66,7 +65,7 @@ export class JsonConvert {
             try {
                 return this.deserializeItem(item, propertyOptions, type);
             } catch (error) {
-                return propertyOptions.fallback(CloneUtility.clone(item), error);
+                return propertyOptions.fallback(JSON.parse(JSON.stringify(item)), error);
             }
         });
     }
@@ -92,7 +91,7 @@ export class JsonConvert {
 
     static serializeObject(instance: any): Record<string, any> {
         if (instance instanceof UnsupportedVisualization) {
-            return CloneUtility.clone(instance.json);
+            return JSON.parse(JSON.stringify(instance.json));
         }
 
         const json: Record<string, any> = {};
