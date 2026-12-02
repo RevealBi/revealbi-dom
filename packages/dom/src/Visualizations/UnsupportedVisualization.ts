@@ -10,17 +10,24 @@ import { IVisualization } from "./Interfaces/IVisualization";
  */
 export class UnsupportedVisualization implements IVisualization {
     /**
-     * Creates an `UnsupportedVisualization` from the JSON of a visualization the library couldn't read.
-     * @param json The visualization's JSON, as read from Dashboard.json.
-     * @param reason Why the library couldn't read it.
+     * @internal Only the library creates an `UnsupportedVisualization`, when it loads a visualization it can't read.
      */
-    constructor(json: Record<string, any> = {}, reason = "") {
+    constructor(json: Record<string, any>, reason: string) {
         this.json = json;
         this.reason = reason;
     }
 
     /**
-     * Gets the visualization's JSON, which is saved as it is.
+     * @internal Creates the `UnsupportedVisualization` for a loaded visualization the library couldn't read, and warns about it.
+     */
+    static fromJson(json: Record<string, any>, error: unknown): UnsupportedVisualization {
+        const visualization = new UnsupportedVisualization(json, error instanceof Error ? error.message : String(error));
+        console.warn(`Visualization "${visualization.title}" (${visualization.id}) is kept as it was read, because the library can't read it: ${visualization.reason}`);
+        return visualization;
+    }
+
+    /**
+     * @internal The visualization's JSON, which is saved as it is.
      */
     readonly json: Record<string, any>;
 
@@ -29,34 +36,75 @@ export class UnsupportedVisualization implements IVisualization {
      */
     readonly reason: string;
 
+    /**
+     * Gets or sets the visualization's ID.
+     */
     get id(): string { return this.json["Id"]; }
-    set id(value: string) { this.json["Id"] = value; }
+    set id(value: string) { this.setString("Id", value); }
 
-    get title(): string | undefined { return this.json["Title"]; }
-    set title(value: string | undefined) { this.json["Title"] = value; }
+    /**
+     * Gets or sets the visualization's title.
+     */
+    get title(): string | undefined { return this.json["Title"] ?? undefined; }
+    set title(value: string | undefined) { this.setString("Title", value); }
 
-    get description(): string | undefined { return this.json["Description"]; }
-    set description(value: string | undefined) { this.json["Description"] = value; }
+    /**
+     * Gets or sets the visualization's description.
+     */
+    get description(): string | undefined { return this.json["Description"] ?? undefined; }
+    set description(value: string | undefined) { this.setString("Description", value); }
 
-    get backgroundColor(): string | undefined { return this.json["CustomBackgroundColor"]; }
-    set backgroundColor(value: string | undefined) { this.json["CustomBackgroundColor"] = value; }
+    /**
+     * Gets or sets the visualization's background color.
+     */
+    get backgroundColor(): string | undefined { return this.json["CustomBackgroundColor"] ?? undefined; }
+    set backgroundColor(value: string | undefined) { this.setString("CustomBackgroundColor", value); }
 
-    get isTitleVisible(): boolean { return this.json["IsTitleVisible"]; }
+    /**
+     * Gets or sets whether the visualization's title is shown. `true` when the JSON doesn't say.
+     */
+    get isTitleVisible(): boolean { return this.json["IsTitleVisible"] ?? true; }
     set isTitleVisible(value: boolean) { this.json["IsTitleVisible"] = value; }
 
-    get columnSpan(): number { return this.json["ColumnSpan"]; }
+    /**
+     * Gets or sets the number of columns the visualization spans in the dashboard. `0` when the JSON doesn't say.
+     */
+    get columnSpan(): number { return this.json["ColumnSpan"] ?? 0; }
     set columnSpan(value: number) { this.json["ColumnSpan"] = value; }
 
-    get rowSpan(): number { return this.json["RowSpan"]; }
+    /**
+     * Gets or sets the number of rows the visualization spans in the dashboard. `0` when the JSON doesn't say.
+     */
+    get rowSpan(): number { return this.json["RowSpan"] ?? 0; }
     set rowSpan(value: number) { this.json["RowSpan"] = value; }
 
+    /**
+     * Always `ChartType.Unknown`: the library doesn't know the kind of visualization.
+     */
     get chartType(): ChartType { return ChartType.Unknown; }
 
-    // The library doesn't model the data of a visualization it can't read.
+    /**
+     * Always `undefined`: the library doesn't model the data of a visualization it can't read.
+     */
     get dataDefinition(): IDataDefinition { return undefined as unknown as IDataDefinition; }
 
+    /**
+     * Always empty: the visualization's filters are kept as they were read.
+     */
     get filters(): VisualizationFilter[] { return []; }
     set filters(value: VisualizationFilter[]) { /* kept as read */ }
 
+    /**
+     * Always `undefined`: the visualization's filter bindings are kept as they were read.
+     */
     get filterBindings() { return undefined; }
+
+    // Leaves out a null or undefined value, as the other visualizations do when saved.
+    private setString(name: string, value: string | null | undefined): void {
+        if (value === null || value === undefined) {
+            delete this.json[name];
+        } else {
+            this.json[name] = value;
+        }
+    }
 }

@@ -39,7 +39,13 @@ import { SchemaTypeNames } from "../../Constants/SchemaTypeNames";
 
 export function visualizationConverter(json: any) {
     const visualizationSettings = json["VisualizationSettings"];
+    if (visualizationSettings === null || typeof visualizationSettings !== "object") {
+        throw new Error("Visualization has no VisualizationSettings.");
+    }
     const visualizationType = visualizationSettings["_type"];
+    if (typeof visualizationType !== "string") {
+        throw new Error("Visualization has no VisualizationSettings._type.");
+    }
 
     switch (visualizationType) {
         case SchemaTypeNames.AssetVisualizationSettingsType:

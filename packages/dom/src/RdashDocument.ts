@@ -89,7 +89,7 @@ export class RdashDocument {
      * Gets or sets the collection of visualizations that are displayed in the dashboard.
      * A loaded visualization the library can't read is an `UnsupportedVisualization`, which is saved as it was read.
      */
-    @JsonProperty("Widgets", { converter: visualizationConverter, fallback: (json, error) => new UnsupportedVisualization(json, error instanceof Error ? error.message : String(error)) })
+    @JsonProperty("Widgets", { converter: visualizationConverter, fallback: UnsupportedVisualization.fromJson })
     visualizations: IVisualization[] = [];
 
     /***

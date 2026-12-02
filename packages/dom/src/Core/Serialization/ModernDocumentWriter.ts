@@ -2,8 +2,11 @@
 type WireObject = Record<string, any>;
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-export function prepareModernDocument(document: WireObject): void {
-    for (const widget of document["Widgets"] ?? []) {
+export function prepareModernDocument(document: WireObject, isKeptAsRead: (index: number) => boolean = () => false): void {
+    const widgets = document["Widgets"] ?? [];
+    for (const [index, widget] of widgets.entries()) {
+        // A widget the library couldn't read is saved exactly as it was read.
+        if (isKeptAsRead(index)) continue;
         const data = widget.DataSpec;
         const spec = widget.VisualizationDataSpec;
         if (data) {

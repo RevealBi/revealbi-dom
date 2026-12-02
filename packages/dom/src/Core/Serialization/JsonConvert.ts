@@ -55,7 +55,8 @@ export class JsonConvert {
 
     static deserializeArray(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
         return value.map((item: any) => {
-            if (!propertyOptions?.fallback) {
+            // Like Reveal.Sdk.Dom, only an object can be kept as read; anything else still fails the document.
+            if (!propertyOptions?.fallback || item === null || typeof item !== "object" || Array.isArray(item)) {
                 return this.deserializeItem(item, propertyOptions, type);
             }
             try {

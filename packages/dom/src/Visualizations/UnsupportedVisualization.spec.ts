@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RdashDocument, TextBoxVisualization, UnsupportedVisualization } from "../index";
 
 // An old map visualization, which the library doesn't model.
@@ -32,6 +32,7 @@ const dashboard = () => {
 };
 
 describe("a visualization the library can't read", () => {
+    beforeEach(() => { vi.spyOn(console, "warn").mockImplementation(() => undefined); });
     afterEach(() => { vi.restoreAllMocks(); });
 
     it("doesn't stop the rest of the dashboard from loading", () => {
@@ -81,13 +82,82 @@ describe("a visualization the library can't read", () => {
     });
 
     it("is left out of an import, with a warning that names it", () => {
+        const source = RdashDocument.loadFromJson(JSON.stringify(dashboard()));
         const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const target = new RdashDocument("Target");
 
-        target.import(RdashDocument.loadFromJson(JSON.stringify(dashboard())));
+        target.import(source);
 
         expect(target.visualizations.map(visualization => visualization.title)).toEqual(["Notes"]);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("Sales by Region"));
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("Logo"));
+    });
+
+    it("logs a warning per visualization when loaded, naming it and giving the reason", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        RdashDocument.loadFromJson(JSON.stringify(dashboard()));
+
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(expect.stringMatching(/"Sales by Region" \(old-map\).*MapVisualizationSettingsType/));
+        expect(warn).toHaveBeenCalledWith(expect.stringMatching(/"Logo" \(unknown-spec\).*SomeFutureDataSpecType/));
+    });
+
+    it("says when it has no VisualizationSettings", () => {
+        const json = dashboard();
+        json["Widgets"] = [{ Id: "sparkline", Title: "No settings" }, { Id: "no-type", VisualizationSettings: {} }];
+
+        const [noSettings, noType] = RdashDocument.loadFromJson(JSON.stringify(json)).visualizations as UnsupportedVisualization[];
+
+        expect(noSettings.reason).toBe("Visualization has no VisualizationSettings.");
+        expect(noType.reason).toBe("Visualization has no VisualizationSettings._type.");
+    });
+
+    it("isn't made from a widget that isn't an object", () => {
+        const json = dashboard();
+        json["Widgets"] = [null];
+
+        expect(() => RdashDocument.loadFromJson(JSON.stringify(json))).toThrow();
+    });
+
+    it("reads a missing title visibility as shown and missing spans as 0", () => {
+        const json = dashboard();
+        json["Widgets"] = [{ Id: "bare", VisualizationSettings: { _type: "SomeFutureVisualizationSettingsType" } }];
+
+        const visualization = RdashDocument.loadFromJson(JSON.stringify(json)).visualizations[0] as UnsupportedVisualization;
+
+        expect(visualization.isTitleVisible).toBe(true);
+        expect(visualization.columnSpan).toBe(0);
+        expect(visualization.rowSpan).toBe(0);
+        expect(visualization.title).toBeUndefined();
+        expect(visualization.dataDefinition).toBeUndefined();
+    });
+
+    it("leaves out a title or description set to null", () => {
+        const document = RdashDocument.loadFromJson(JSON.stringify(dashboard()));
+        const map = document.visualizations[0] as UnsupportedVisualization;
+        map.description = "Sales by region";
+
+        map.title = null as unknown as string;
+        map.description = undefined;
+
+        const widget = (document.toJson() as Record<string, any>)["Widgets"][0];
+        expect(widget).not.toHaveProperty("Title");
+        expect(widget).not.toHaveProperty("Description");
+    });
+
+    it("isn't completed by the writer for the current format", () => {
+        const dateTimeField = () => ({ FieldName: "Date", FieldType: "DateTime", Filter: { _type: "DateTimeFilterType", DateFiscalYearStartMonth: 4 } });
+        const legacySpec = () => ({ Id: "legacy", Title: "Legacy", VisualizationSettings: { _type: "SomeFutureVisualizationSettingsType" },
+            DataSpec: { _type: "TabularDataSpecType", Fields: [dateTimeField()] },
+            VisualizationDataSpec: { _type: "SomeFutureVisualizationDataSpecType", FormatVersion: 0,
+                Rows: [{ SummarizationField: { _type: "SummarizationDateFieldType", FieldName: "Date", DateAggregationType: "Year" } }] } });
+        const json = dashboard();
+        json["Widgets"] = [legacySpec()];
+
+        const document = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect(document.formatVersion).toBeGreaterThanOrEqual(7);
+        expect((document.toJson() as Record<string, any>)["Widgets"][0]).toEqual(legacySpec());
     });
 });
