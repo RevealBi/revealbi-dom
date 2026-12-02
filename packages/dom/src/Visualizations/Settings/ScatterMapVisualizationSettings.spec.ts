@@ -21,12 +21,10 @@ describe("ScatterMapVisualizationSettings zoom", () => {
 
     it("keeps a set zoom area through a round trip", () => {
         const map = scatterMap().configureSettings(settings => {
-            const zoom = new MapZoomRectangle();
-            zoom.longitude = -180;
-            zoom.latitude = -60;
-            zoom.degreesLongitude = 360;
-            zoom.degreesLatitude = 150;
-            settings.zoom = zoom;
+            settings.zoom.longitude = -180;
+            settings.zoom.latitude = -60;
+            settings.zoom.degreesLongitude = 360;
+            settings.zoom.degreesLatitude = 150;
         });
         const document = new RdashDocument("Maps");
         document.visualizations = [map];
@@ -45,6 +43,29 @@ describe("ScatterMapVisualizationSettings zoom", () => {
 
         const loaded = RdashDocument.loadFromJson(document.toJsonString());
 
+        expect(settingsJson(loaded)).not.toHaveProperty("ZoomRectangle");
+    });
+
+    it("leaves out an empty zoom area loaded from a file", () => {
+        const document = new RdashDocument("Maps");
+        document.visualizations = [scatterMap()];
+        const json = JSON.parse(document.toJsonString());
+        json.Widgets[0].VisualizationSettings.ZoomRectangle = { X: 0, Y: 0, Width: 0, Height: 0 };
+
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect(settingsJson(loaded)).not.toHaveProperty("ZoomRectangle");
+    });
+
+    it("leaves out a null zoom area loaded from a file and keeps a zoom to configure", () => {
+        const document = new RdashDocument("Maps");
+        document.visualizations = [scatterMap()];
+        const json = JSON.parse(document.toJsonString());
+        json.Widgets[0].VisualizationSettings.ZoomRectangle = null;
+
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+
+        expect((loaded.visualizations[0] as ScatterMapVisualization).settings.zoom).toBeInstanceOf(MapZoomRectangle);
         expect(settingsJson(loaded)).not.toHaveProperty("ZoomRectangle");
     });
 });

@@ -34,7 +34,16 @@ export class ScatterMapVisualizationSettings extends MapVisualizationSettingsBas
         @JsonProperty("UseDifferentMarkers")
         useDifferentMarkers: boolean = false;
 
-        /// Gets or sets the zoom and position of the map. When not set, Reveal shows the whole map.
+        /// Gets the zoom and position of the map. While its size is 0x0, it isn't saved and Reveal shows the whole map.
+        zoom: MapZoomRectangle = new MapZoomRectangle();
+
+        // Reveal draws a 0x0 zoom area as an empty map; leaving it out shows the whole map.
+        // A loaded "ZoomRectangle": null means no zoom, so keep an instance to configure.
         @JsonProperty("ZoomRectangle", { type: MapZoomRectangle })
-        zoom?: MapZoomRectangle;
+        private get zoomRectangle(): MapZoomRectangle | undefined {
+            return this.zoom && (this.zoom.degreesLongitude !== 0 || this.zoom.degreesLatitude !== 0) ? this.zoom : undefined;
+        }
+        private set zoomRectangle(value: MapZoomRectangle | null | undefined) {
+            this.zoom = value ?? new MapZoomRectangle();
+        }
 }

@@ -1,4 +1,4 @@
-import { DataSource, DataSourceItemFactory, MapZoomRectangle, Maps, NumberField, PieChartVisualization, RdashDocument, RestDataSourceItem, ScatterMapVisualization, TextField } from "@revealbi/dom";
+import { DataSource, DataSourceItemFactory, Maps, NumberField, PieChartVisualization, RdashDocument, RestDataSourceItem, ScatterMapVisualization, TextField } from "@revealbi/dom";
 import { DataSourceFactory } from "./DataSourceFactory";
 import { DataSourceType } from "packages/dom/src/Data/Enums/DataSourceType";
 
@@ -34,15 +34,7 @@ export class RestDataSourceDashboards {
         csvDSI.useCsv();
 
         const csvChart = new ScatterMapVisualization("Excel", csvDSI).setMap(Maps.NorthAmerica.UnitedStates.States.Illinois)
-            .setLabel("School_Nm").setLongitude("X").setLatitude("Y")
-            .configureSettings(settings => {
-                const zoom = new MapZoomRectangle();
-                zoom.longitude = 1.38;
-                zoom.latitude = 41.65;
-                zoom.degreesLongitude = 1.04;
-                zoom.degreesLatitude = 0.39;
-                settings.zoom = zoom;
-            });
+            .setLabel("School_Nm").setLongitude("X").setLatitude("Y");
 
         document.visualizations = [jsonChart, excelChart, csvChart];
         
