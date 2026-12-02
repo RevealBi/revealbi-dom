@@ -1,7 +1,9 @@
 import { SchemaTypeNames } from "../../Core/Constants/SchemaTypeNames";
 import { fieldsConverter } from "../../Core/Serialization/Converters/FieldsConverter";
 import { JsonProperty } from "../../Core/Serialization/Decorators/JsonProperty";
+import { registerJsonFactory } from "../../Core/Serialization/JsonConstruction";
 import { VisualizationFilter } from "../../Filters/VisualizationFilter";
+import { SortingType } from "../Enums/SortingType";
 import { IField } from "../Interfaces/IField";
 import { AdditionalTable } from "../Primitives/AdditionalTable";
 import { ServiceAdditionalTable } from "../Primitives/ServiceAdditionalTable";
@@ -35,4 +37,15 @@ export class TabularDataDefinition extends DataDefinitionBase {
 
     @JsonProperty("ServiceAdditionalTables", { type: ServiceAdditionalTable })
     serviceAdditionalTables: ServiceAdditionalTable[] = [];
+
+    /**
+     * Gets or sets the order of the field list the Reveal editor shows for this data. Asc by default.
+     */
+    @JsonProperty("FieldListSorting")
+    get fieldListSorting(): SortingType { return this._fieldListSorting; }
+    // Reveal reads anything but the exact names (null, numbers, other casing) as None.
+    set fieldListSorting(value: SortingType) { this._fieldListSorting = Object.values(SortingType).includes(value) ? value : SortingType.None; }
+    private _fieldListSorting: SortingType = SortingType.Asc;
+    // Reveal reads a missing FieldListSorting as None, not as the Asc a new data spec starts with.
+    static { registerJsonFactory(this, () => { const dataDefinition = new TabularDataDefinition(); dataDefinition.fieldListSorting = SortingType.None; return dataDefinition; }); }
 }

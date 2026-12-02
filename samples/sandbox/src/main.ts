@@ -7,6 +7,7 @@ import { RestDataSourceDashboards } from "./dashboards/RestDataSourceDashboards"
 import { CustomDashboard } from "./dashboards/CustomDashboard";
 import { SalesDashboard } from "./dashboards/SalesDashboard";
 import { FixedLinesDashboard } from "./dashboards/features/FixedLines";
+import { FieldListSortingDashboard } from "./dashboards/features/FieldListSorting";
 
 //RevealSdkSettings.setBaseUrl("https://samples.revealbi.io/upmedia-backend/reveal-api/");
 RevealSdkSettings.setBaseUrl("http://localhost:5111/");
@@ -27,6 +28,7 @@ const loadDashboard = async () => {
         // const dashboard = RevealUtility.createDashboardFromJsonObject(document.toJson());
 
         const document = await RdashDocument.load("Banking");
+        // const document = FieldListSortingDashboard.createDashboard();
         // document.useAutoLayout = true;
         // const grid = GridVisualization.from(document.visualizations[1], { includeAllFields: true });
         // if (grid) {
