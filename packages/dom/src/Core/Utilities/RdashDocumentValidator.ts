@@ -1,6 +1,7 @@
 import { DataSource } from "../../Data/DataSource";
 import { DataSourceItem } from "../../Data/DataSourceItem";
 import { RdashDocument } from "../../RdashDocument";
+import { ResourceDataDefinition } from "../../Visualizations/DataDefinitions/ResourceDataDefinition";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
 import { XmlaDataDefinition } from "../../Visualizations/DataDefinitions/XmlaDataDefinition";
 import { DashboardDateFilter } from "../../Filters/DashboardDateFilter";
@@ -16,23 +17,28 @@ export class RdashDocumentValidator {
         const dataSources: Record<string, DataSource> = {};
 
         for (const visualization of document.visualizations) {
-            if (visualization.dataDefinition instanceof TabularDataDefinition) {
-                const tdd = visualization.dataDefinition;
-
-                if (!tdd.dataSourceItem) {
+            const dataDefinition = visualization.dataDefinition;
+            if (dataDefinition instanceof TabularDataDefinition || dataDefinition instanceof ResourceDataDefinition) {
+                if (!dataDefinition.dataSourceItem) {
                     throw new Error(`DataSourceItem for visualization ${visualization.title} is null.`);
                 }
 
-                this.fixFields(tdd);
-                this.fixJoinedTables(tdd);
-                this.fixDataSources(document, tdd.dataSourceItem, dataSources);
-                for (const table of tdd.additionalTables) {
-                    if (table.dataDefinition?.dataSourceItem) {
-                        this.fixDataSources(document, table.dataDefinition.dataSourceItem, dataSources);
+                if (dataDefinition instanceof TabularDataDefinition) {
+                    this.fixFields(dataDefinition);
+                    this.fixJoinedTables(dataDefinition);
+                }
+
+                this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
+
+                if (dataDefinition instanceof TabularDataDefinition) {
+                    for (const table of dataDefinition.additionalTables) {
+                        if (table.dataDefinition?.dataSourceItem) {
+                            this.fixDataSources(document, table.dataDefinition.dataSourceItem, dataSources);
+                        }
                     }
                 }
-            } else if (visualization.dataDefinition instanceof XmlaDataDefinition && visualization.dataDefinition.dataSourceItem) {
-                this.fixDataSources(document, visualization.dataDefinition.dataSourceItem, dataSources);
+            } else if (dataDefinition instanceof XmlaDataDefinition && dataDefinition.dataSourceItem) {
+                this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
             }
         }
 

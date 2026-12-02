@@ -2,6 +2,7 @@ import { Guid } from "../Core/Guid";
 import { dataSpecConverter } from "../Core/Serialization/Converters/DataSpecConverter";
 import { JsonProperty } from "../Core/Serialization/Decorators/JsonProperty";
 import { DataSourceItem } from "../Data";
+import { ResourceDataDefinition } from "./DataDefinitions/ResourceDataDefinition";
 import { TabularDataDefinition } from "./DataDefinitions/TabularDataDefinition";
 import { XmlaDataDefinition } from "./DataDefinitions/XmlaDataDefinition";
 import { ChartType } from "./Enums";
@@ -82,6 +83,9 @@ export abstract class VisualizationBase implements IVisualization {
         if (dataSourceItem != null) {
             if (dataSourceItem.hasTabularData) {
                 this.dataDefinition = new TabularDataDefinition();
+            }
+            else if (dataSourceItem.hasAsset) {
+                this.dataDefinition = new ResourceDataDefinition();
             }
             else {
                 this.dataDefinition = new XmlaDataDefinition();
