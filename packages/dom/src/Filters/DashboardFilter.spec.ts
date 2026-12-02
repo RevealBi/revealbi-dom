@@ -4,6 +4,7 @@ import {
     DashboardDateFilter,
     DashboardFilter,
     DashboardXmlaFilter,
+    DataSourceItem,
     JsonConvert,
     MicrosoftAnalysisServicesDataSource,
     MicrosoftAnalysisServicesDataSourceItem,
@@ -43,6 +44,37 @@ describe("dashboard filter visibility", () => {
         expect(document.filters.map(filter => filter.isHidden)).toEqual([false, true, true]);
         const saved: any = document.toJson();
         expect(saved.GlobalFilters).toMatchObject(filters.map(({ _type, Id, IsHidden }) => ({ _type, Id, IsHidden })));
+    });
+});
+
+describe("dashboard filter field list sorting", () => {
+    const documentWithDataFilter = (): any => {
+        const document = new RdashDocument("Filters");
+        document.filters.push(new DashboardDataFilter("Country", new DataSourceItem("Sales")));
+        return document.toJson();
+    };
+
+    it("sorts a new data filter's field list ascending", () => {
+        const filter = new DashboardDataFilter();
+        expect(wire(filter).DataSpec.FieldListSorting).toBe("Asc");
+    });
+
+    it.each(["None", "Asc", "Desc"])("keeps a data filter's %s field list sorting through load and save", fieldListSorting => {
+        const json = documentWithDataFilter();
+        json.GlobalFilters[0].DataSpec.FieldListSorting = fieldListSorting;
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        expect(saved.GlobalFilters[0].DataSpec.FieldListSorting).toBe(fieldListSorting);
+    });
+
+    it("reads a data filter's missing field list sorting as None, like Reveal", () => {
+        const json = documentWithDataFilter();
+        delete json.GlobalFilters[0].DataSpec.FieldListSorting;
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        expect(saved.GlobalFilters[0].DataSpec.FieldListSorting).toBe("None");
     });
 });
 
