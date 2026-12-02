@@ -172,11 +172,6 @@ export class CustomDashboard {
                 settings.conditionalFormatting.valueComparisonType = ValueComparisonType.Percentage;
                 settings.conditionalFormatting.upperBand.value = 90;
                 settings.conditionalFormatting.middleBand.value = 60;
-
-                settings.zoom.longitude = 1.38;
-                settings.zoom.latitude = 41.65;
-                settings.zoom.degreesLongitude = 1.04;
-                settings.zoom.degreesLatitude = 0.39;
             });
 
         //tree map

@@ -34,13 +34,7 @@ export class RestDataSourceDashboards {
         csvDSI.useCsv();
 
         const csvChart = new ScatterMapVisualization("Excel", csvDSI).setMap(Maps.NorthAmerica.UnitedStates.States.Illinois)
-            .setLabel("School_Nm").setLongitude("X").setLatitude("Y")
-            .configureSettings(settings => {
-                settings.zoom.longitude = 1.38;
-                settings.zoom.latitude = 41.65;
-                settings.zoom.degreesLongitude = 1.04;
-                settings.zoom.degreesLatitude = 0.39;
-            });
+            .setLabel("School_Nm").setLongitude("X").setLatitude("Y");
 
         document.visualizations = [jsonChart, excelChart, csvChart];
         
