@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AggregationType, ColumnChartVisualization, DataSource, DataSourceItem, DateField, DateFormatting, GridVisualization, IVisualization, NumberDataField, NumberField, NumberFormatting, RdashDocument, TextField } from "../../index";
+import { AggregationType, ColumnChartVisualization, DataSource, DataSourceItem, DateField, DateFormatting, GridVisualization, IVisualization, NumberDataField, NumberField, NumberFormatting, NumberFormattingType, RdashDocument, TextField } from "../../index";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
 
 const dataSource = new DataSource("Orders");
@@ -20,48 +20,113 @@ const salesChart = (...values: NumberDataField[]) => {
     return new ColumnChartVisualization("Sales", data).setLabel("Region").setValues(...values);
 };
 
-const value = (fieldName: string, isHidden: boolean, aggregationType: AggregationType = AggregationType.Sum) => {
+const hidden = (fieldName: string) => {
     const dataField = new NumberDataField(fieldName);
-    dataField.isHidden = isHidden;
-    dataField.aggregationType = aggregationType;
+    dataField.isHidden = true;
+    dataField.aggregationType = AggregationType.Sum;
     return dataField;
 };
 
-const hidden = (fieldName: string, aggregationType?: AggregationType) => value(fieldName, true, aggregationType);
+const calculated = (fieldName: string, expression: string) => {
+    const dataField = new NumberDataField(fieldName);
+    dataField.isCalculated = true;
+    dataField.expression = expression;
+    return dataField;
+};
 
-describe("grid conversion of the chart's field formats", () => {
+// The "Average Months Tenant Stays" chart of Reveal's Market Rents.rdash as Reveal's editor saved it, trimmed:
+// two hidden values that feed a visible post-calculated value.
+const marketRentsJson = {
+    Title: "Market Rents",
+    FormatVersion: 6,
+    DataSources: [{ _type: "DataSourceType", Id: "docker_db", Provider: "SQLITE", Description: "Docker DB", Properties: {} }],
+    Widgets: [{
+        _type: "WidgetType",
+        Id: "29c37ac4-3db4-426f-2c22-f1aecc026dd2",
+        Title: "Average Months Tenant Stays",
+        DataSpec: {
+            _type: "TabularDataSpecType",
+            DataSourceItem: { _type: "DataSourceItemType", Id: "docker_db_Market Rent Analysis", Title: "Market Rent Analysis", DataSourceId: "docker_db", HasTabularData: true, Properties: { Table: "Market Rent Analysis" } },
+            Fields: [
+                { FieldName: "date", FieldType: "Date", IsHidden: true },
+                { FieldName: "Lease Rent Amount", FieldType: "Number", IsHidden: true, Formatting: { _type: "NumberFormattingSpecType", FormatType: "Number", DecimalDigits: 2 } },
+                { FieldName: "Market Rent Amount", FieldType: "Number", IsHidden: true },
+            ],
+        },
+        VisualizationSettings: { _type: "ChartVisualizationSettingsType", VisualizationType: "CHART", ChartType: "Line" },
+        VisualizationDataSpec: {
+            _type: "CategoryVisualizationDataSpecType",
+            FormatVersion: 1,
+            Rows: [{ _type: "DimensionColumnSpecType", SummarizationField: { _type: "SummarizationDateFieldType", FieldName: "date", DateAggregationType: "Month" } }],
+            Values: [
+                { _type: "MeasureColumnSpecType", SummarizationField: { _type: "SummarizationValueFieldType", FieldName: "Market Rent Amount", IsHidden: true, AggregationType: "Avg", IsCalculated: false,
+                    Formatting: { _type: "NumberFormattingSpecType", FormatType: "Currency", DecimalDigits: 2, ShowGroupingSeparator: true } } },
+                { _type: "MeasureColumnSpecType", SummarizationField: { _type: "SummarizationValueFieldType", FieldName: "Lease Rent Amount", IsHidden: true, AggregationType: "Avg", IsCalculated: false,
+                    Formatting: { _type: "NumberFormattingSpecType", FormatType: "Number", DecimalDigits: 0 },
+                    ConditionalFormatting: { Minimum: { ValueType: "LowestValue" }, Maximum: { ValueType: "HighestValue" }, Bands: [{ _type: "ConditionalFormattingBandType", Type: "NumberValue", Color: "Green", Value: 80, Shape: "Circle" }] } } },
+                { _type: "MeasureColumnSpecType", SummarizationField: { _type: "SummarizationValueFieldType", FieldName: "Gain/Loss", IsHidden: false, AggregationType: "Sum", IsCalculated: true,
+                    Expression: "[Avg of Lease Rent Amount]-[Avg of Market Rent Amount]",
+                    Formatting: { _type: "NumberFormattingSpecType", FormatType: "Number", DecimalDigits: 0 } } },
+            ],
+        },
+    }],
+};
+
+describe("grid conversion of the chart's formats", () => {
     it("keeps the chart's field formats when the data source item has its own fields", () => {
         const data = new DataSourceItem("Orders", dataSource);
         data.fields = [new DateField("Date"), new NumberField("Sales")];
-        const chart = new ColumnChartVisualization("Sales", data).setLabel("Date").setValue("Sales");
-        const [date, sales] = (chart.dataDefinition as TabularDataDefinition).fields as [DateField, NumberField];
+        const chart = new ColumnChartVisualization("Sales", data).setLabel("Date");
+        const [date] = (chart.dataDefinition as TabularDataDefinition).fields as [DateField];
         date.formatting = new DateFormatting("dd-MMM-yyyy");
         date.formatting.locale = "de-DE";
-        sales.formatting = new NumberFormatting();
-        sales.formatting.decimalDigits = 4;
 
         const fields = gridJson(GridVisualization.from(chart)).DataSpec.Fields;
 
         expect(fields[0].Formatting).toMatchObject({ DateFormat: "dd-MMM-yyyy", Locale: "de-DE" });
-        expect(fields[1].Formatting).toMatchObject({ DecimalDigits: 4 });
         expect((data.fields[0] as DateField).formatting).toBeUndefined();
+    });
+
+    it("gives a value's column the value's own formatting", () => {
+        const sales = new NumberDataField("Sales");
+        sales.formatting.formatType = NumberFormattingType.Currency;
+        sales.formatting.decimalDigits = 4;
+        const chart = salesChart(sales);
+        const salesField = (chart.dataDefinition as TabularDataDefinition).fields[1] as NumberField;
+        salesField.formatting = new NumberFormatting();
+        salesField.formatting.decimalDigits = 1;
+
+        const fields = gridJson(GridVisualization.from(chart)).DataSpec.Fields;
+
+        expect(fields[1].Formatting).toMatchObject({ FormatType: "Currency", DecimalDigits: 4 });
+        expect(salesField.formatting.decimalDigits).toBe(1);
     });
 });
 
-describe("grid conversion of values hidden in the chart", () => {
-    it("hides the column of a value hidden in the chart", () => {
+describe("grid conversion of hidden and calculated values", () => {
+    it("shows the column of a value hidden in the chart", () => {
         const grid = GridVisualization.from(salesChart(new NumberDataField("Sales"), hidden("Cost")));
-        expect(columnVisibility(grid)).toEqual([["Region", false], ["Sales", false], ["Cost", true]]);
+        expect(columnVisibility(grid)).toEqual([["Region", false], ["Sales", false], ["Cost", false]]);
     });
 
-    it("hides the column when every value on its field is hidden", () => {
-        const grid = GridVisualization.from(salesChart(hidden("Sales"), hidden("Sales", AggregationType.Avg)));
-        expect(columnVisibility(grid)).toEqual([["Region", false], ["Sales", true]]);
+    it("skips a post-calculated value", () => {
+        const grid = GridVisualization.from(salesChart(hidden("Sales"), hidden("Cost"), calculated("Margin", "[Sum of Sales]-[Sum of Cost]")));
+        expect(columnVisibility(grid)).toEqual([["Region", false], ["Sales", false], ["Cost", false]]);
     });
 
-    it.each([["hidden first", [true, false]], ["visible first", [false, true]]])("shows the column of a field the chart shows in another value (%s)", (_, hiddenValues) => {
-        const values = hiddenValues.map((isHidden, index) => value("Sales", isHidden, index === 0 ? AggregationType.Sum : AggregationType.Avg));
-        expect(columnVisibility(GridVisualization.from(salesChart(...values)))).toEqual([["Region", false], ["Sales", false]]);
+    it("converts a chart saved by Reveal's editor whose hidden values feed a calculated value", () => {
+        const document = RdashDocument.loadFromJson(JSON.stringify(marketRentsJson));
+        document.visualizations.push(GridVisualization.from(document.visualizations[0])!);
+
+        const grid = (document.toJson() as any).Widgets[1];
+
+        expect(grid.VisualizationDataSpec.Columns.map((column: any) => [column.FieldName, column.IsHidden]))
+            .toEqual([["date", false], ["Market Rent Amount", false], ["Lease Rent Amount", false]]);
+        const fields = Object.fromEntries(grid.DataSpec.Fields.map((field: any) => [field.FieldName, field]));
+        expect(fields["Market Rent Amount"].Formatting).toMatchObject({ FormatType: "Currency", DecimalDigits: 2, ShowGroupingSeparator: true });
+        expect(fields["Lease Rent Amount"].Formatting).toMatchObject({ FormatType: "Number", DecimalDigits: 0 });
+        expect(fields["Lease Rent Amount"].ConditionalFormatting).toMatchObject({ Bands: [{ Color: "Green", Value: 80 }] });
+        expect(fields["Market Rent Amount"].ConditionalFormatting).toBeUndefined();
     });
 
     it("shows every column when the grid includes all fields", () => {

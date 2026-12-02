@@ -20,6 +20,9 @@ import { PivotVisualization } from "../../Visualizations/PivotVisualization";
 import { TimeSeriesVisualization } from "../../Visualizations/TimeSeriesVisualization";
 import { KpiTimeVisualization } from "../../Visualizations/KpiTimeVisualization";
 import { KpiTargetVisualization } from "../../Visualizations/KpiTargetVisualization";
+import { NumberDataField } from "../../Visualizations/Primitives/NumberDataField";
+import { NumberField } from "../../Visualizations/Primitives/NumberField";
+import { JsonConvert } from "../Serialization/JsonConvert";
 import { CloneUtility } from "./CloneUtility";
 
 export interface GridConversionOptions {
@@ -45,9 +48,10 @@ export class VisualizationConverter {
             return null;
         }
 
+        const valuesByFieldName = new Map<string, NumberDataField>();
         const columns = options?.includeAllFields 
             ? VisualizationConverter.extractAllFields(tabularDataDef)
-            : VisualizationConverter.extractColumns(sourceViz);
+            : VisualizationConverter.extractColumns(sourceViz, valuesByFieldName);
             
         if (!columns || columns.length === 0) {
             return null;
@@ -60,7 +64,19 @@ export class VisualizationConverter {
 
         // The grid keeps the source visualization's own fields (filters, formatting, sorting, calculated
         // expressions), not the item's, which may be a loaded item's union of every visualization's fields.
-        (gridViz.dataDefinition as TabularDataDefinition).fields = tabularDataDef.fields.map(field => CloneUtility.clone(field));
+        const gridFields = tabularDataDef.fields.map(field => CloneUtility.clone(field));
+        // Like Reveal's editor, a value's column takes the value's own formatting and conditional formatting.
+        gridFields.forEach(field => {
+            const value = valuesByFieldName.get(field.fieldName);
+            if (!value) {
+                return;
+            }
+            if (field instanceof NumberField && value.formatting) {
+                field.formatting = CloneUtility.clone(value.formatting);
+            }
+            (field as any).conditionalFormatting = value.conditionalFormatting ? JsonConvert.serializeObject(value.conditionalFormatting) : undefined;
+        });
+        (gridViz.dataDefinition as TabularDataDefinition).fields = gridFields;
         gridViz.columns = columns;
         gridViz.id = sourceViz.id;
         gridViz.backgroundColor = sourceViz.backgroundColor;
@@ -77,24 +93,19 @@ export class VisualizationConverter {
                chartType !== ChartType.Grid;
     }
 
-    private static extractColumns(sourceViz: IVisualization): TabularColumn[] | null {
-        const columnsByFieldName = new Map<string, TabularColumn>();
+    // Like Reveal's editor when it switches a chart to a grid, every column is visible, even for a value hidden in the chart,
+    // and post-calculated values are skipped, since their fields aren't fields of the grid's data.
+    private static extractColumns(sourceViz: IVisualization, valuesByFieldName: Map<string, NumberDataField>): TabularColumn[] | null {
+        const addedFieldNames = new Set<string>();
         const columns: TabularColumn[] = [];
 
-        // A column is hidden only when every value the chart shows on its field is hidden.
-        const addColumn = (fieldName: string | undefined, isHidden: boolean = false) => {
-            if (!fieldName) {
-                return;
+        const addColumn = (fieldName: string | undefined) => {
+            if (!fieldName || addedFieldNames.has(fieldName)) {
+                return false;
             }
-            const added = columnsByFieldName.get(fieldName);
-            if (added) {
-                added.isHidden = added.isHidden && isHidden;
-                return;
-            }
-            const column = new TabularColumn(fieldName);
-            column.isHidden = isHidden;
-            columns.push(column);
-            columnsByFieldName.set(fieldName, column);
+            columns.push(new TabularColumn(fieldName));
+            addedFieldNames.add(fieldName);
+            return true;
         };
 
         const addDimensionColumns = (dims: DimensionColumn[] | undefined) => {
@@ -102,7 +113,15 @@ export class VisualizationConverter {
         };
 
         const addMeasureColumns = (measures: MeasureColumn[] | undefined) => {
-            measures?.forEach(measure => addColumn(measure.dataField?.fieldName, measure.dataField?.isHidden));
+            measures?.forEach(measure => {
+                const value = measure.dataField;
+                if (value?.isCalculated) {
+                    return;
+                }
+                if (addColumn(value?.fieldName) && value instanceof NumberDataField) {
+                    valuesByFieldName.set(value.fieldName!, value);
+                }
+            });
         };
 
         // Category-based visualizations
