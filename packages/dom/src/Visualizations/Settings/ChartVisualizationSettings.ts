@@ -1,4 +1,6 @@
 import { JsonProperty } from "../../Core/Serialization/Decorators/JsonProperty";
+import { LegendAlignment } from "../Enums/LegendAlignment";
+import { LegendLocation } from "../Enums/LegendLocation";
 import { ChartVisualizationSettingsBase } from "./ChartVisualizationSettingsBase";
 
 export abstract class ChartVisualizationSettings extends ChartVisualizationSettingsBase
@@ -8,6 +10,18 @@ export abstract class ChartVisualizationSettings extends ChartVisualizationSetti
     /// </summary>
     @JsonProperty("ShowLegends")
     showLegend: boolean = true;
+
+    /**
+     * Gets or sets whether the legend is above or below the chart. When not set, Reveal puts it above.
+     */
+    @JsonProperty("LegendLocation")
+    legendLocation?: LegendLocation;
+
+    /**
+     * Gets or sets how the legend items are aligned. When not set, Reveal aligns them left.
+     */
+    @JsonProperty("LegendHorizontalAlignment")
+    legendAlignment?: LegendAlignment;
 
     /// <summary>
     /// Gets or sets the color index for the visualization's starting color. A zero-based index is used to set colors instead of a color name.

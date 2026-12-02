@@ -25,9 +25,18 @@ export class RdashDocumentValidator {
 
                 if (dataDefinition instanceof TabularDataDefinition) {
                     this.fixFields(dataDefinition);
+                    this.fixJoinedTables(dataDefinition);
                 }
 
                 this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
+
+                if (dataDefinition instanceof TabularDataDefinition) {
+                    for (const table of dataDefinition.additionalTables) {
+                        if (table.dataDefinition?.dataSourceItem) {
+                            this.fixDataSources(document, table.dataDefinition.dataSourceItem, dataSources);
+                        }
+                    }
+                }
             } else if (dataDefinition instanceof XmlaDataDefinition && dataDefinition.dataSourceItem) {
                 this.fixDataSources(document, dataDefinition.dataSourceItem, dataSources);
             }
@@ -42,6 +51,12 @@ export class RdashDocumentValidator {
         }
 
         //todo: remove duplicate fields
+    }
+
+    // Joining the same alias twice writes the table once.
+    private static fixJoinedTables(tdd: TabularDataDefinition): void {
+        tdd.additionalTables = tdd.additionalTables.filter((table, index) =>
+            tdd.additionalTables.findIndex(other => other.alias === table.alias) === index);
     }
 
     private static fixDataSources(document: RdashDocument, dataSourceItem: DataSourceItem, dataSources: Record<string, DataSource>): void {

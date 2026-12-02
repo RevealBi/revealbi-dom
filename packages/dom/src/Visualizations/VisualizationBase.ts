@@ -8,7 +8,7 @@ import { XmlaDataDefinition } from "./DataDefinitions/XmlaDataDefinition";
 import { ChartType } from "./Enums";
 import { IDataDefinition } from "./Interfaces/IDataDefinition";
 import { IVisualization } from "./Interfaces/IVisualization";
-import { DateField, DateTimeField, DimensionColumn, DimensionDataField, FieldBase } from "./Primitives";
+import { AdditionalTable, DateField, DateTimeField, DimensionColumn, DimensionDataField, FieldBase } from "./Primitives";
 import { ColumnUtilities } from "./Utilities/ColumnUtilities";
 import { CloneUtility } from "../Core/Utilities/CloneUtility";
 import { IFilter, DashboardDateFilter, DashboardDataFilter, DashboardDateFilterBinding, DashboardDataFilterBinding, BindingBase, VisualizationFilter } from "../Filters";
@@ -102,6 +102,17 @@ export abstract class VisualizationBase implements IVisualization {
         this.dataDefinition.dataSourceItem = dataSourceItem;
         if (this.dataDefinition instanceof TabularDataDefinition) {
             this.dataDefinition.fields = dataSourceItem.fields.map(field => CloneUtility.clone(field));
+            this.dataDefinition.additionalTables = dataSourceItem["joinTables"].map(joinTable => {
+                const dataDefinition = new TabularDataDefinition();
+                dataDefinition.dataSourceItem = joinTable.dataSourceItem;
+                dataDefinition.fields = CloneUtility.clone(joinTable.fields);
+
+                const additionalTable = new AdditionalTable();
+                additionalTable.alias = joinTable.alias;
+                additionalTable.dataDefinition = dataDefinition;
+                additionalTable.joinConditions = CloneUtility.clone(joinTable.joinConditions);
+                return additionalTable;
+            });
         }
     }
 
