@@ -129,6 +129,19 @@ describe("grid conversion of hidden and calculated values", () => {
         expect(fields["Market Rent Amount"].ConditionalFormatting).toBeUndefined();
     });
 
+    it("doesn't share the value's conditional formatting rules with the chart", () => {
+        const json = JSON.parse(JSON.stringify(marketRentsJson));
+        json.Widgets[0].VisualizationDataSpec.Values[1].SummarizationField.ConditionalFormatting.Definitions = [{ Operator: "GreaterThan", Value: 80, Color: "Green" }];
+        const document = RdashDocument.loadFromJson(JSON.stringify(json));
+        const grid = GridVisualization.from(document.visualizations[0])!;
+
+        const gridField = (grid.dataDefinition as TabularDataDefinition).fields.find(field => field.fieldName === "Lease Rent Amount") as any;
+        gridField.conditionalFormatting.Definitions[0].Color = "Red";
+
+        const chart = (document.toJson() as any).Widgets[0];
+        expect(chart.VisualizationDataSpec.Values[1].SummarizationField.ConditionalFormatting.Definitions[0].Color).toBe("Green");
+    });
+
     it("shows every column when the grid includes all fields", () => {
         const grid = GridVisualization.from(salesChart(new NumberDataField("Sales"), hidden("Cost")), { includeAllFields: true });
         expect(columnVisibility(grid)).toEqual([["Region", false], ["Sales", false], ["Cost", false]]);

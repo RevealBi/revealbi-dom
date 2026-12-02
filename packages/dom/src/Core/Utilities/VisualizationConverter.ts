@@ -74,7 +74,8 @@ export class VisualizationConverter {
             if (field instanceof NumberField && value.formatting) {
                 field.formatting = CloneUtility.clone(value.formatting);
             }
-            (field as any).conditionalFormatting = value.conditionalFormatting ? JsonConvert.serializeObject(value.conditionalFormatting) : undefined;
+            // Copied through JSON: the serialized rules (Definitions) are still the chart's own objects.
+            (field as any).conditionalFormatting = value.conditionalFormatting ? JSON.parse(JSON.stringify(JsonConvert.serializeObject(value.conditionalFormatting))) : undefined;
         });
         (gridViz.dataDefinition as TabularDataDefinition).fields = gridFields;
         gridViz.columns = columns;
