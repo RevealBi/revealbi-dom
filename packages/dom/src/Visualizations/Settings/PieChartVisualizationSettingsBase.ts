@@ -1,5 +1,7 @@
 import { JsonProperty } from "../../Core/Serialization/Decorators/JsonProperty";
 import { LabelDisplayMode } from "../Enums/LabelDisplayMode";
+import { LegendAlignment } from "../Enums/LegendAlignment";
+import { LegendLocation } from "../Enums/LegendLocation";
 import { ChartVisualizationSettingsBase } from "./ChartVisualizationSettingsBase";
 
 export abstract class PieChartVisualizationSettingsBase extends ChartVisualizationSettingsBase {
@@ -9,6 +11,18 @@ export abstract class PieChartVisualizationSettingsBase extends ChartVisualizati
      */
     @JsonProperty("ShowLegends")
     showLegend: boolean = true;
+
+    /**
+     * Gets or sets whether the legend is above or below the chart. When not set, Reveal puts it above.
+     */
+    @JsonProperty("LegendLocation")
+    legendLocation?: LegendLocation;
+
+    /**
+     * Gets or sets how the legend items are aligned. When not set, Reveal aligns them left.
+     */
+    @JsonProperty("LegendHorizontalAlignment")
+    legendAlignment?: LegendAlignment;
 
     /**
      * Gets or sets the how the slice labels are displayed. Display only the values, only the percentages, or both.
