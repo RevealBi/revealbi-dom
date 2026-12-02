@@ -12,6 +12,12 @@ export class DashboardFilter extends SchemaType {
     @JsonProperty("IsHidden")
     isHidden: boolean = false;
 
+    /**
+     * Gets or sets whether the filter is read-only, so dashboard users can't change its selection.
+     */
+    @JsonProperty("IsReadOnly")
+    isReadOnly: boolean = false;
+
     @JsonProperty("CrossFilteringSourceWidgetId") //todo: figure this out
     crossFilteringSourceWidgetId?: string;
 }
