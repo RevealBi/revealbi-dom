@@ -108,17 +108,24 @@ export class DataSourceItem extends SchemaType {
      * Joins another data source item to this one, so a visualization created from this item can use the fields of both.
      * The joined item's fields are added to this item's fields as `alias.fieldName`.
      * @param alias The alias of the joined table, which prefixes its field names.
-     * @param leftFieldName The field of this item to join on. A field of a table joined before is written `alias.fieldName`.
-     * @param rightFieldName The field of the joined item to join on.
+     * @param leftFieldName The field of this item to join on. `[name]` and `alias.[name]` are kept as written, whatever dots `name`
+     * has. An unbracketed name that starts with the alias of a table joined before, such as `alias.name`, is that table's field;
+     * any other unbracketed name is the whole name of a field of this item, so `X.name` becomes `[X.name]` when no table `X` was joined.
+     * @param rightFieldName The field of the joined item to join on: `name`, `[name]`, `alias.name` or `alias.[name]`, all written
+     * `alias.[name]`. An unbracketed name that doesn't start with the alias is the field's whole name, whatever dots it has, and so
+     * is a bracketed one: `[alias.name]` becomes `alias.[alias.name]`.
      * @param dataSourceItem The data source item to join.
+     * @throws Error when the right field name is `X.[name]` and `X` is not the alias.
      */
     join(alias: string, leftFieldName: string, rightFieldName: string, dataSourceItem: DataSourceItem): void;
     /**
      * Joins another data source item to this one on one or more conditions, so a visualization created from this item can use the fields of both.
      * The joined item's fields are added to this item's fields as `alias.fieldName`.
      * @param alias The alias of the joined table, which prefixes its field names.
-     * @param joinConditions The fields to join on: the left field from this item, the right field from the joined item.
+     * @param joinConditions The fields to join on: the left field from this item, the right field from the joined item, written as
+     * for the other overload.
      * @param dataSourceItem The data source item to join.
+     * @throws Error when a right field name is `X.[name]` and `X` is not the alias.
      */
     join(alias: string, joinConditions: JoinCondition[], dataSourceItem: DataSourceItem): void;
     join(alias: string, leftOrConditions: string | JoinCondition[], rightOrItem: string | DataSourceItem, dataSourceItem?: DataSourceItem): void {
@@ -127,12 +134,13 @@ export class DataSourceItem extends SchemaType {
             : leftOrConditions;
         const joinedItem = (typeof leftOrConditions === "string" ? dataSourceItem : rightOrItem) as DataSourceItem;
 
-        disableProcessDataOnServer(this);
-        disableProcessDataOnServer(joinedItem);
-
+        // Formatted first, so a rejected field name leaves both items as they were.
         const joinConditions = conditions.map(condition => new JoinCondition(
             this.formatLeftJoinFieldName(condition.leftFieldName ?? ""),
             formatRightJoinFieldName(condition.rightFieldName ?? "", alias)));
+
+        disableProcessDataOnServer(this);
+        disableProcessDataOnServer(joinedItem);
 
         // A field already added, by joining the same alias before, is added once, as Reveal.Sdk.Dom writes it.
         for (const field of CloneUtility.clone(joinedItem.fields)) {
@@ -146,20 +154,21 @@ export class DataSourceItem extends SchemaType {
         this.joinTables.push({ alias, joinConditions, dataSourceItem: joinedItem, fields: CloneUtility.clone(joinedItem.fields) });
     }
 
-    // "[name]" and "alias.[name]" are kept as written, whatever dots the name has. A name that starts with the alias of a
-    // table joined before ("alias.name") is that table's field; any other name is a field of this item.
+    // "[name]" and "alias.[name]" are kept as written, whatever dots the name has, even when the alias isn't a table joined
+    // here (a loaded dashboard's joins aren't in joinTables). A name that starts with the alias of a table joined before
+    // ("alias.name", the longest alias when several match) is that table's field; any other name is a field of this item.
     private formatLeftJoinFieldName(fieldName: string): string {
-        if (isBracketed(fieldName)) {
+        if (isBracketed(fieldName) || isAliasQualified(fieldName)) {
             return fieldName;
         }
+        let alias: string | undefined;
         for (const table of this.joinTables) {
-            const prefix = `${table.alias}.`;
-            if (fieldName.startsWith(`${prefix}[`) && fieldName.endsWith("]")) {
-                return fieldName;
+            if (fieldName.startsWith(`${table.alias}.`) && (alias === undefined || table.alias.length > alias.length)) {
+                alias = table.alias;
             }
-            if (fieldName.startsWith(prefix)) {
-                return `${prefix}[${fieldName.substring(prefix.length)}]`;
-            }
+        }
+        if (alias !== undefined) {
+            return `${alias}.[${fieldName.substring(alias.length + 1)}]`;
         }
         return `[${fieldName}]`;
     }
@@ -211,12 +220,23 @@ function isBracketed(fieldName: string): boolean {
     return fieldName.startsWith("[") && fieldName.endsWith("]");
 }
 
+// "alias.[name]": an alias without brackets, then the bracketed field name.
+function isAliasQualified(fieldName: string): boolean {
+    const nameStart = fieldName.indexOf(".[");
+    const alias = fieldName.substring(0, nameStart);
+    return nameStart > 0 && fieldName.endsWith("]") && !alias.includes("[") && !alias.includes("]");
+}
+
 // The right field always belongs to the joined table: "alias.[name]" is kept as written, "[name]" and "alias.name" become
-// "alias.[name]", and any other name is the field's whole name, whatever dots it has.
+// "alias.[name]", and any other name is the field's whole name, whatever dots it has. "X.[name]" with another alias is
+// rejected, since it names a field of another table.
 function formatRightJoinFieldName(fieldName: string, alias: string): string {
     const prefix = `${alias}.`;
     if (fieldName.startsWith(`${prefix}[`) && fieldName.endsWith("]")) {
         return fieldName;
+    }
+    if (isAliasQualified(fieldName)) {
+        throw new Error(`Invalid right field name format: ${fieldName}`);
     }
     if (isBracketed(fieldName)) {
         return `${prefix}${fieldName}`;

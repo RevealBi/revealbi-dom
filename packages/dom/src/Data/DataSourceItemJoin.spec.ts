@@ -101,12 +101,53 @@ describe("DataSourceItem.join", () => {
         ["dim.CustKey", "B.[dim.CustKey]"],
         ["[dim.CustKey]", "B.[dim.CustKey]"],
         ["B.[dim.CustKey]", "B.[dim.CustKey]"],
+        ["[B.CustomerId]", "B.[B.CustomerId]"],
     ])("writes the right field %s as %s", (rightFieldName, expected) => {
         const { orders, customers } = ordersAndCustomers();
 
         orders.join("B", "CustomerId", rightFieldName, customers);
 
         expect(dataSpec(orders).AdditionalTables[0].JoinConditions[0].RightFieldName).toBe(expected);
+    });
+
+    it("keeps an alias-qualified left field when the alias is not joined on this item, as in a loaded dashboard", () => {
+        const { orders, customers } = ordersAndCustomers();
+
+        orders.join("B", "A.[CustomerId]", "CustomerId", customers);
+
+        expect(dataSpec(orders).AdditionalTables[0].JoinConditions[0].LeftFieldName).toBe("A.[CustomerId]");
+    });
+
+    it("writes an unbracketed left field whose prefix is not a joined alias as a field of this item", () => {
+        const { orders, customers } = ordersAndCustomers();
+        orders.join("A", "CustomerId", "CustomerId", new MicrosoftSqlServerDataSourceItem("Other", "Other", orders.dataSource!));
+
+        orders.join("B", "X.name", "CustomerId", customers);
+
+        expect(dataSpec(orders).AdditionalTables[1].JoinConditions[0].LeftFieldName).toBe("[X.name]");
+    });
+
+    it.each([
+        ["A.B.[dim.CustKey]", "A.B.[dim.CustKey]"],
+        ["A.B.CustKey", "A.B.[CustKey]"],
+        ["A.CustKey", "A.[CustKey]"],
+    ])("writes the left field %s as %s, matching the longest joined alias", (leftFieldName, expected) => {
+        const { orders, customers } = ordersAndCustomers();
+        orders.join("A", "CustomerId", "CustomerId", new MicrosoftSqlServerDataSourceItem("Other", "Other", orders.dataSource!));
+        orders.join("A.B", "CustomerId", "CustomerId", new MicrosoftSqlServerDataSourceItem("Another", "Another", orders.dataSource!));
+
+        orders.join("C", leftFieldName, "CustomerId", customers);
+
+        expect(dataSpec(orders).AdditionalTables[2].JoinConditions[0].LeftFieldName).toBe(expected);
+    });
+
+    it.each(["A.[CustomerId]", "A.[dim.CustKey]"])("rejects the right field %s, qualified by another alias, and changes neither item", rightFieldName => {
+        const { orders, customers } = ordersAndCustomers();
+
+        expect(() => orders.join("B", "CustomerId", rightFieldName, customers)).toThrow(`Invalid right field name format: ${rightFieldName}`);
+        expect(orders.processDataOnServer).toBe(true);
+        expect(customers.processDataOnServer).toBe(true);
+        expect(orders.fields.map(field => field.fieldName)).toEqual(["OrderId", "CustomerId"]);
     });
 
     it("turns off processing data on the server for both items, since Reveal joins the data", () => {
