@@ -42,3 +42,4 @@ export { TextViewVisualization } from "./TextViewVisualization";
 export { TextVisualization } from "./TextVisualization";
 export { TimeSeriesVisualization } from "./TimeSeriesVisualization";
 export { TreeMapVisualization } from "./TreeMapVisualization";
+export { UnsupportedVisualization } from "./UnsupportedVisualization";

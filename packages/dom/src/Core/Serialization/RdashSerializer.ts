@@ -4,6 +4,7 @@ import { RdashDocumentValidator } from "../Utilities/RdashDocumentValidator";
 import { unzip, zipSync } from "fflate";
 import { prepareModernDocument } from "./ModernDocumentWriter";
 import { LoadedDataSourceTypes } from "./LoadedDataSourceTypes";
+import { UnsupportedVisualization } from "../../Visualizations/UnsupportedVisualization";
 
 export class RdashSerializer {
     static _rdashJsonFileName = "Dashboard.json";
@@ -53,7 +54,9 @@ export class RdashSerializer {
     static serialize(document: RdashDocument): string {
         RdashDocumentValidator.validate(document);
         const json = JsonConvert.serializeObject(document);
-        if (document.formatVersion >= 7) prepareModernDocument(json);
+        if (document.formatVersion >= 7) {
+            prepareModernDocument(json, index => document.visualizations[index] instanceof UnsupportedVisualization);
+        }
         return JSON.stringify(json, undefined, 4);
     }
 

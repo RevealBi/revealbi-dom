@@ -100,6 +100,10 @@ const text = doc.toJsonString();   // string
 const blob = doc.toBlob();         // .rdash Blob
 ```
 
+A visualization the library can't read, such as the old map visualization, doesn't stop the dashboard from loading: it
+becomes an `UnsupportedVisualization`, whose `reason` says why, and is saved as it was read. Its title, position and
+size can still be changed, and `import()` skips it with a warning.
+
 ## Upgrading from 1.x
 
 | | 1.x | 2.0 |

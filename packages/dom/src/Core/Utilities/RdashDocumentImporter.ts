@@ -3,6 +3,7 @@ import { BindingBase, DashboardDateFilterBinding, DashboardDataFilterBinding } f
 import { ImportOptions } from "../../Primitives/Interfaces";
 import { RdashDocument } from "../../RdashDocument";
 import { IVisualization } from "../../Visualizations";
+import { UnsupportedVisualization } from "../../Visualizations/UnsupportedVisualization";
 import { Guid } from "../Guid";
 import { CloneUtility } from "./CloneUtility";
 
@@ -24,6 +25,11 @@ export class RdashDocumentImporter {
     }
 
     private static importVisualization(targetDocument: RdashDocument, sourceDocument: RdashDocument, viz: IVisualization, options?: ImportOptions): void {
+        if (viz instanceof UnsupportedVisualization) {
+            console.warn(`RdashImporter: Visualization "${viz.title}" (${viz.id}) was not imported, because the library can't read it: ${viz.reason}`);
+            return;
+        }
+
         const clonedViz = CloneUtility.clone(viz);
         clonedViz.id = Guid.newGuid();
 

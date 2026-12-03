@@ -4,6 +4,7 @@ import { Reflection } from "./Utilities/Reflection";
 import { JsonRecord } from "./Interfaces/JsonRecord";
 import { PrimitiveArray } from "./Interfaces/PrimitiveArray";
 import { JsonPropertyOptions } from './Interfaces/JsonPropertyOptions';
+import { UnsupportedVisualization } from '../../Visualizations/UnsupportedVisualization';
 
 /** A method a type can define to read wire keys it doesn't model as properties, such as legacy keys. */
 export const readUnmodeledJson = Symbol("readUnmodeledJson");
@@ -57,11 +58,23 @@ export class JsonConvert {
 
     static deserializeArray(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
         return value.map((item: any) => {
-            if (propertyOptions && propertyOptions.converter) {
-                type = propertyOptions.converter(item)
+            // Like Reveal.Sdk.Dom, only an object can be kept as read; anything else still fails the document.
+            if (!propertyOptions?.fallback || item === null || typeof item !== "object" || Array.isArray(item)) {
+                return this.deserializeItem(item, propertyOptions, type);
             }
-            return this.deserializeObject(item, type)
+            try {
+                return this.deserializeItem(item, propertyOptions, type);
+            } catch (error) {
+                return propertyOptions.fallback(JSON.parse(JSON.stringify(item)), error);
+            }
         });
+    }
+
+    private static deserializeItem(item: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
+        if (propertyOptions && propertyOptions.converter) {
+            type = propertyOptions.converter(item)
+        }
+        return this.deserializeObject(item, type)
     }
 
     static deserializeValue(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
@@ -77,6 +90,10 @@ export class JsonConvert {
     }
 
     static serializeObject(instance: any): Record<string, any> {
+        if (instance instanceof UnsupportedVisualization) {
+            return JSON.parse(JSON.stringify(instance.json));
+        }
+
         const json: Record<string, any> = {};
 
         // Starting with the instance itself, then move up the prototype chain.
