@@ -1,6 +1,7 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
 import { DataSource } from "../DataSource";
 
+// The server sets the connection, in the data source provider.
 export class CubeDataSource extends DataSource {
     constructor()
     constructor(title: string)
@@ -8,12 +9,5 @@ export class CubeDataSource extends DataSource {
     constructor(title: string = "", subtitle: string = "") {
         super(title, subtitle);
         this.provider = DataSourceProvider.Cube;
-    }
-
-    get url(): string {
-        return this.properties["Url"];
-    }
-    set url(value: string) {
-        this.properties["Url"] = value;
     }
 }

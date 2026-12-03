@@ -1,7 +1,8 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
-import { SchemaDataSource } from "../SchemaDataSource";
+import { DataSource } from "../DataSource";
 
-export class DuckDbDataSource extends SchemaDataSource {
+// The server sets the connection, in the data source provider.
+export class DuckDbDataSource extends DataSource {
     constructor()
     constructor(title: string)
     constructor(title: string, subtitle: string)

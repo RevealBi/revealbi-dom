@@ -1,21 +1,13 @@
-import { AzureCosmosDbDataSource } from "../DataSources";
 import { DataSource } from "../DataSource";
-import { DatabaseDataSourceItem } from "../DatabaseDataSourceItem";
+import { DataSourceItem } from "../DataSourceItem";
+import { AzureCosmosDbDataSource } from "../DataSources";
 import { IProcessDataOnServer } from "../Interfaces/IProcessDataOnServer";
 
-export class AzureCosmosDbDataSourceItem extends DatabaseDataSourceItem implements IProcessDataOnServer {
+// The server sets what the item reads (database, table, query), in the data source item provider.
+export class AzureCosmosDbDataSourceItem extends DataSourceItem implements IProcessDataOnServer {
     constructor(title: string, dataSource: DataSource) {
         super(title, dataSource);
         this.processDataOnServer = true;
-    }
-
-    // The SDK stores the Cosmos DB container under the "Table" key.
-    get container(): string {
-        return this.table;
-    }
-
-    set container(value: string) {
-        this.table = value;
     }
 
     get processDataOnServer(): boolean {

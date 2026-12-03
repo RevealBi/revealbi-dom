@@ -1,9 +1,10 @@
 import { DataSource } from "../DataSource";
+import { DataSourceItem } from "../DataSourceItem";
 import { MariaDbDataSource } from "../DataSources";
 import { IProcessDataOnServer } from "../Interfaces/IProcessDataOnServer";
-import { ProcedureDataSourceItem } from "../ProcedureDataSourceItem";
 
-export class MariaDbDataSourceItem extends ProcedureDataSourceItem implements IProcessDataOnServer {
+// The server sets what the item reads (database, table, query), in the data source item provider.
+export class MariaDbDataSourceItem extends DataSourceItem implements IProcessDataOnServer {
     constructor(title: string, dataSource: DataSource) {
         super(title, dataSource);
         this.processDataOnServer = true;

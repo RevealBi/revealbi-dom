@@ -1,20 +1,13 @@
 import { DataSource } from "../DataSource";
+import { DataSourceItem } from "../DataSourceItem";
 import { DuckDbDataSource } from "../DataSources";
 import { IProcessDataOnServer } from "../Interfaces/IProcessDataOnServer";
-import { ProcedureDataSourceItem } from "../ProcedureDataSourceItem";
 
-export class DuckDbDataSourceItem extends ProcedureDataSourceItem implements IProcessDataOnServer {
+// The server sets what the item reads (database, table, query), in the data source item provider.
+export class DuckDbDataSourceItem extends DataSourceItem implements IProcessDataOnServer {
     constructor(title: string, dataSource: DataSource) {
         super(title, dataSource);
         this.processDataOnServer = true;
-    }
-
-    get schema(): string {
-        return this.properties["Schema"];
-    }
-
-    set schema(value: string) {
-        this.properties["Schema"] = value;
     }
 
     get processDataOnServer(): boolean {

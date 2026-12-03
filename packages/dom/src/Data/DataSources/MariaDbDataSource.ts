@@ -1,7 +1,8 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
-import { ProcessDataSource } from "../ProcessDataSource";
+import { DataSource } from "../DataSource";
 
-export class MariaDbDataSource extends ProcessDataSource {
+// The server sets the connection, in the data source provider.
+export class MariaDbDataSource extends DataSource {
     constructor()
     constructor(title: string)
     constructor(title: string, subtitle: string)
