@@ -141,10 +141,13 @@ describe("DataSourceItem.join", () => {
         expect(dataSpec(orders).AdditionalTables[2].JoinConditions[0].LeftFieldName).toBe(expected);
     });
 
-    it.each(["A.[CustomerId]", "A.[dim.CustKey]"])("rejects the right field %s, qualified by another alias", rightFieldName => {
+    it.each(["A.[CustomerId]", "A.[dim.CustKey]"])("rejects the right field %s, qualified by another alias, and changes neither item", rightFieldName => {
         const { orders, customers } = ordersAndCustomers();
 
         expect(() => orders.join("B", "CustomerId", rightFieldName, customers)).toThrow(`Invalid right field name format: ${rightFieldName}`);
+        expect(orders.processDataOnServer).toBe(true);
+        expect(customers.processDataOnServer).toBe(true);
+        expect(orders.fields.map(field => field.fieldName)).toEqual(["OrderId", "CustomerId"]);
     });
 
     it("turns off processing data on the server for both items, since Reveal joins the data", () => {

@@ -134,12 +134,13 @@ export class DataSourceItem extends SchemaType {
             : leftOrConditions;
         const joinedItem = (typeof leftOrConditions === "string" ? dataSourceItem : rightOrItem) as DataSourceItem;
 
-        disableProcessDataOnServer(this);
-        disableProcessDataOnServer(joinedItem);
-
+        // Formatted first, so a rejected field name leaves both items as they were.
         const joinConditions = conditions.map(condition => new JoinCondition(
             this.formatLeftJoinFieldName(condition.leftFieldName ?? ""),
             formatRightJoinFieldName(condition.rightFieldName ?? "", alias)));
+
+        disableProcessDataOnServer(this);
+        disableProcessDataOnServer(joinedItem);
 
         // A field already added, by joining the same alias before, is added once, as Reveal.Sdk.Dom writes it.
         for (const field of CloneUtility.clone(joinedItem.fields)) {
