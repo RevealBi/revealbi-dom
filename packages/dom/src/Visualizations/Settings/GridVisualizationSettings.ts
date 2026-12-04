@@ -32,7 +32,9 @@ export class GridVisualizationSettings extends GridVisualizationSettingsBase {
     summarizedColumns: GridColumnSummary[] = [];
 
     /**
-     * Gets or sets whether the grid hides its grand totals row.
+     * Gets or sets the grid's HideGrandTotals setting. Reveal writes it on every grid and
+     * current grids don't read it; it is kept so a load and save doesn't drop it.
+     * A grid's summary row comes from summarizedColumns.
      */
     @JsonProperty("HideGrandTotals")
     hideGrandTotals: boolean = false;

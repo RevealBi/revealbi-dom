@@ -262,15 +262,15 @@ describe("GridVisualizationSettings column settings", () => {
     });
 });
 
-describe("GridVisualizationSettings grand totals", () => {
-    it("shows grand totals by default", () => {
+describe("GridVisualizationSettings HideGrandTotals", () => {
+    it("defaults HideGrandTotals to false", () => {
         const settings = new GridVisualizationSettings();
 
         expect(settings.hideGrandTotals).toBe(false);
         expect(JSON.parse(JsonConvert.serialize(settings)).HideGrandTotals).toBe(false);
     });
 
-    it("serializes hidden grand totals as HideGrandTotals", () => {
+    it("serializes hideGrandTotals as HideGrandTotals", () => {
         const settings = new GridVisualizationSettings();
         settings.hideGrandTotals = true;
 
@@ -283,7 +283,7 @@ describe("GridVisualizationSettings grand totals", () => {
         expect(settings.hideGrandTotals).toBe(true);
     });
 
-    it("keeps a grid's hidden grand totals through load and save", () => {
+    it("keeps a grid's HideGrandTotals through load and save", () => {
         const item = new DataSourceItem("Orders");
         item.fields = [new TextField("Country"), new NumberField("Freight")];
         const document = new RdashDocument("g");
