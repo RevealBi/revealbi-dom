@@ -58,6 +58,11 @@ export class NumberDataField extends DataField {
     @JsonProperty("ConditionalFormatting", { type: ConditionalFormatting })
     conditionalFormatting?: ConditionalFormatting;
 
+    /**
+     * Gets or sets the filter on the value's aggregated result: it keeps the categories whose aggregated value matches the rule,
+     * such as the top 3 categories by this value (`NumberRuleType.TopItems` with a value of 3).
+     * To filter the source rows before they are aggregated, use `addDataFilter` or the data source item field's `dataFilter` instead.
+     */
     @JsonProperty("Filter", { type: NumberFilter })
-    private filter?: NumberFilter;
+    filter?: NumberFilter;
 }

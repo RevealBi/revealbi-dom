@@ -47,7 +47,7 @@ export abstract class FieldBase<TFilter extends IFilter> implements IField, IFie
     expression?: string;
 
     /**
-     * Gets or sets the data filter to apply to the field.
+     * Gets or sets the data filter to apply to the field. It filters the source rows before they are aggregated.
      */
     @JsonProperty("Filter", { converter: filterConverter})
     dataFilter?: TFilter;

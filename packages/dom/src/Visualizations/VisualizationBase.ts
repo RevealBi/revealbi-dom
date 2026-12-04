@@ -142,6 +142,10 @@ export abstract class VisualizationBase implements IVisualization {
         return this;
     }
 
+    /**
+     * Sets the data filter of a field of the data source item: it filters the source rows before they are aggregated.
+     * To keep the top or bottom categories by an aggregated value, set the value's `NumberDataField.filter` instead.
+     */
     addDataFilter(fieldName: string, filter: IFilter): this {
         if (this.dataDefinition instanceof TabularDataDefinition) {
             const field = this.dataDefinition.fields.find(x => x.fieldName === fieldName);
