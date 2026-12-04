@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     BarChartVisualization, ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
-    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, TextField
+    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter
 } from "../../index";
 
 const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
@@ -125,7 +125,7 @@ describe("loading data sources and items", () => {
         expect(widgets[1].DataSpec.AdditionalTables.map((table: any) => table.Alias)).toEqual(["E"]);
     });
 
-    it("gives an item the union by alias of the joins of every visualization using it, the first declaration winning", () => {
+    it("gives an item only its own visualization's joins, as Reveal names each visualization's tables on its own", () => {
         const document = joinedDocument();
         const orders = itemOf(document, 0);
         const sameItem = () => {
@@ -134,22 +134,47 @@ describe("loading data sources and items", () => {
             item.fields = [new NumberField("EmployeeID"), new NumberField("CustomerID"), new NumberField("Freight")];
             return item;
         };
-        const reJoined = sameItem();
-        const managers = new MicrosoftSqlServerDataSourceItem("Managers", "Employees", orders.dataSource!);
-        managers.fields = [new NumberField("ManagerID"), new TextField("LastName")];
-        reJoined.join("E", "EmployeeID", "ManagerID", managers);
+        const unjoined = sameItem();
+        unjoined.processDataOnServer = true;
+        // Another table under the alias of the first visualization's, as the Reveal editor writes it.
+        const byCustomer = sameItem();
         const customers = new MicrosoftSqlServerDataSourceItem("Customers", "Customers", orders.dataSource!);
         customers.fields = [new NumberField("CustomerID"), new TextField("CompanyName")];
-        reJoined.join("C", "CustomerID", "CustomerID", customers);
-        document.visualizations.unshift(new ColumnChartVisualization("Unjoined", sameItem()).setLabel("EmployeeID").setValues("Freight"));
-        document.visualizations.push(new ColumnChartVisualization("By customer", reJoined).setLabel("C.CompanyName").setValues("Freight"));
+        byCustomer.join("E", "CustomerID", "CustomerID", customers);
+        document.visualizations.unshift(new ColumnChartVisualization("Unjoined", unjoined).setLabel("EmployeeID").setValues("Freight"));
+        document.visualizations.push(new ColumnChartVisualization("By customer", byCustomer).setLabel("E.CompanyName").setValues("Freight"));
         const loaded = RdashDocument.loadFromJson(document.toJsonString());
-        loaded.visualizations.push(new BarChartVisualization("New", itemOf(loaded, 0)).setLabel("C.CompanyName").setValues("Freight"));
+
+        expect(fieldNames(itemOf(loaded, 0))).toEqual(["EmployeeID", "CustomerID", "Freight"]);
+        expect(fieldNames(itemOf(loaded, 2))).toEqual(["EmployeeID", "CustomerID", "Freight", "E.CustomerID", "E.CompanyName"]);
+        loaded.visualizations.push(new BarChartVisualization("Unjoined", itemOf(loaded, 0)).setLabel("EmployeeID").setValues("Freight"));
+        loaded.visualizations.push(new BarChartVisualization("By customer", itemOf(loaded, 2)).setLabel("E.CompanyName").setValues("Freight"));
 
         const widgets = (loaded.toJson() as any).Widgets;
-        expect(widgets[0].DataSpec.AdditionalTables).toEqual([]);
-        expect(widgets[3].DataSpec.AdditionalTables).toEqual([widgets[1].DataSpec.AdditionalTables[0], widgets[2].DataSpec.AdditionalTables[1]]);
-        expect(widgets[3].DataSpec.AdditionalTables.map((table: any) => table.Alias)).toEqual(["E", "C"]);
+        expect(widgets[3].DataSpec.AdditionalTables).toEqual([]);
+        expect(widgets[3].DataSpec.DataSourceItem.Properties.ServerAggregation).toBe(true);
+        expect(widgets[4].DataSpec.AdditionalTables).toEqual(widgets[2].DataSpec.AdditionalTables);
+        expect(widgets[4].DataSpec.AdditionalTables[0].DataSpec.DataSourceItem.Title).toBe("Customers");
+    });
+
+    it("keeps a joined table's field filters and transposition in a visualization added on the loaded item", () => {
+        const document = joinedDocument();
+        const joined = (document.visualizations[0].dataDefinition as any).additionalTables[0].dataDefinition;
+        const filter = new TextFilter();
+        filter.ruleType = StringRuleType.StartsWith;
+        filter.value = "D";
+        joined.fields[1].dataFilter = filter;
+        joined.isTransposed = true;
+        joined.transposedFields = [new TextField("LastName")];
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+        loaded.visualizations.push(new BarChartVisualization("Also by employee", itemOf(loaded, 0)).setLabel("E.LastName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        const table = widgets[1].DataSpec.AdditionalTables[0].DataSpec;
+        expect(widgets[1].DataSpec.AdditionalTables).toEqual(widgets[0].DataSpec.AdditionalTables);
+        expect(table.IsTransposed).toBe(true);
+        expect(table.TransposedFields.map((field: any) => field.FieldName)).toEqual(["LastName"]);
+        expect(table.Fields[1].Filter.Value).toBe("D");
     });
 
     it("creates the HTTP Analysis Services data source from its mode", () => {

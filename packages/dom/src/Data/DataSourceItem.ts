@@ -8,6 +8,7 @@ import { IField } from "../Visualizations/Interfaces/IField";
 import { JoinCondition } from "../Visualizations/Primitives/JoinCondition";
 import { DataSource } from "./DataSource";
 import { IProcessDataOnServer } from "./Interfaces/IProcessDataOnServer";
+import type { TabularDataDefinition } from "../Visualizations/DataDefinitions/TabularDataDefinition";
 
 export class DataSourceItem extends SchemaType {
     private _id: string = Guid.newGuid();
@@ -214,6 +215,9 @@ export interface JoinTable {
     joinConditions: JoinCondition[];
     dataSourceItem: DataSourceItem;
     fields: IField[];
+    // The joined table's data definition as a loaded dashboard declares it, which a visualization created from the item
+    // copies, so it keeps what the joined data is (its transposition, for one) besides its item and fields.
+    dataDefinition?: TabularDataDefinition;
 }
 
 function isBracketed(fieldName: string): boolean {
