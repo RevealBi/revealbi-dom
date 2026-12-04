@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     Alignment,
+    DataSourceItem,
     GridColumnGrouping,
     GridColumnHyperlink,
     GridColumnPinPosition,
@@ -8,11 +9,15 @@ import {
     GridColumnSort,
     GridColumnSummary,
     GridSummaryType,
+    GridVisualization,
     GridVisualizationSettings,
     JsonConvert,
+    NumberField,
     PivotVisualizationSettings,
+    RdashDocument,
     SortingType,
     SparklineVisualizationSettings,
+    TextField,
     UrlLink,
     UrlLinkTarget
 } from "../../index";
@@ -254,5 +259,40 @@ describe("GridVisualizationSettings column settings", () => {
         expect(sparklineJson).not.toHaveProperty("GroupedColumns");
         expect(sparklineJson).not.toHaveProperty("SortedColumns");
         expect(sparklineJson).not.toHaveProperty("SummarizedColumns");
+    });
+});
+
+describe("GridVisualizationSettings grand totals", () => {
+    it("shows grand totals by default", () => {
+        const settings = new GridVisualizationSettings();
+
+        expect(settings.hideGrandTotals).toBe(false);
+        expect(JSON.parse(JsonConvert.serialize(settings)).HideGrandTotals).toBe(false);
+    });
+
+    it("serializes hidden grand totals as HideGrandTotals", () => {
+        const settings = new GridVisualizationSettings();
+        settings.hideGrandTotals = true;
+
+        expect(JSON.parse(JsonConvert.serialize(settings)).HideGrandTotals).toBe(true);
+    });
+
+    it("deserializes HideGrandTotals", () => {
+        const settings = JsonConvert.deserialize(JSON.stringify({ HideGrandTotals: true }), GridVisualizationSettings);
+
+        expect(settings.hideGrandTotals).toBe(true);
+    });
+
+    it("keeps a grid's hidden grand totals through load and save", () => {
+        const item = new DataSourceItem("Orders");
+        item.fields = [new TextField("Country"), new NumberField("Freight")];
+        const document = new RdashDocument("g");
+        document.visualizations = [new GridVisualization("Orders", item).setColumns("Country", "Freight")];
+        const json: any = document.toJson();
+        json.Widgets[0].VisualizationSettings.HideGrandTotals = true;
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        expect(saved.Widgets[0].VisualizationSettings.HideGrandTotals).toBe(true);
     });
 });

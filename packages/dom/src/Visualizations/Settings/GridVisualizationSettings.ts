@@ -32,6 +32,12 @@ export class GridVisualizationSettings extends GridVisualizationSettingsBase {
     summarizedColumns: GridColumnSummary[] = [];
 
     /**
+     * Gets or sets whether the grid hides its grand totals row.
+     */
+    @JsonProperty("HideGrandTotals")
+    hideGrandTotals: boolean = false;
+
+    /**
      * Gets or sets whether the grid should have paging enabled.
      * Paging is supported only when ProcessDataOnServer is set to true and is not compatible with Data Blending.
      * Supported data sources include: Athena, BigQuery, MySQL, Oracle, PostgreSQL, SQL Server, and SyBase.
