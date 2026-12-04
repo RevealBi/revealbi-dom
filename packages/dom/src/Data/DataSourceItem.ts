@@ -155,8 +155,8 @@ export class DataSourceItem extends SchemaType {
     }
 
     // "[name]" and "alias.[name]" are kept as written, whatever dots the name has, even when the alias isn't a table joined
-    // here (a loaded dashboard's joins aren't in joinTables). A name that starts with the alias of a table joined before
-    // ("alias.name", the longest alias when several match) is that table's field; any other name is a field of this item.
+    // here. A name that starts with the alias of a table joined before ("alias.name", the longest alias when several match)
+    // is that table's field; any other name is a field of this item.
     private formatLeftJoinFieldName(fieldName: string): string {
         if (isBracketed(fieldName) || isAliasQualified(fieldName)) {
             return fieldName;
@@ -209,7 +209,7 @@ export class DataSourceItem extends SchemaType {
     }
 }
 
-interface JoinTable {
+export interface JoinTable {
     alias: string;
     joinConditions: JoinCondition[];
     dataSourceItem: DataSourceItem;

@@ -1,6 +1,6 @@
 import { DataSourceProvider } from "../Constants/DataSourceProvider";
 import { DataSource } from "../../Data/DataSource";
-import { DataSourceItem } from "../../Data/DataSourceItem";
+import { DataSourceItem, JoinTable } from "../../Data/DataSourceItem";
 import {
     AmazonAthenaDataSource, AmazonRedshiftDataSource, AmazonS3DataSource, CsvDataSource, ExcelDataSource, GoogleBigQueryDataSource,
     GoogleSheetsDataSource, HttpAnalysisServicesDataSource, JsonDataSource, LocalFileDataSource, MicrosoftAnalysisServicesDataSource,
@@ -17,6 +17,7 @@ import {
 import { RdashDocument } from "../../RdashDocument";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
 import { IField } from "../../Visualizations/Interfaces/IField";
+import { CloneUtility } from "../Utilities/CloneUtility";
 
 type Constructor<T> = abstract new (...args: any[]) => T;
 
@@ -72,7 +73,8 @@ const resourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> = 
 
 /**
  * Gives a loaded document the connector classes Reveal picks from each data source's Provider, and gives each
- * visualization's data source item the fields its visualizations declare, so a loaded item can build new visualizations.
+ * visualization's data source item the fields and joined tables its visualizations declare, so a loaded item can build new
+ * visualizations.
  * The objects keep their state as read from the file, so saving them writes the same JSON.
  */
 export class LoadedDataSourceTypes {
@@ -90,6 +92,7 @@ export class LoadedDataSourceTypes {
             .map(visualization => visualization.dataDefinition?.dataSourceItem)
             .filter((item): item is DataSourceItem => !!item);
         const fields = this.declaredFields(document);
+        const joins = this.declaredJoins(document);
 
         for (const item of items) {
             const type = (item.resourceItem && resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""])
@@ -101,6 +104,12 @@ export class LoadedDataSourceTypes {
             if (declared) {
                 (item as unknown as { _fields: IField[] })._fields = declared.map(field => this.fieldIdentity(field));
             }
+            (item as unknown as { joinTables: JoinTable[] }).joinTables = (joins.get(this.itemKey(item)) ?? []).map(table => ({
+                alias: table.alias,
+                joinConditions: CloneUtility.clone(table.joinConditions),
+                dataSourceItem: table.dataSourceItem,
+                fields: table.fields.map(field => this.fieldIdentity(field)),
+            }));
         }
     }
 
@@ -128,6 +137,31 @@ export class LoadedDataSourceTypes {
             fields.set(key, itemFields);
         }
         return fields;
+    }
+
+    // The union by alias of the tables the visualizations join to each item, the first declaration winning, as for fields.
+    private static declaredJoins(document: RdashDocument): Map<string, JoinTable[]> {
+        const joins = new Map<string, JoinTable[]>();
+        for (const visualization of document.visualizations) {
+            const dataDefinition = visualization.dataDefinition;
+            if (!(dataDefinition instanceof TabularDataDefinition) || !dataDefinition.dataSourceItem) continue;
+
+            const key = this.itemKey(dataDefinition.dataSourceItem);
+            const itemJoins = joins.get(key) ?? [];
+            for (const table of dataDefinition.additionalTables ?? []) {
+                const joined = table?.dataDefinition;
+                if (!table?.alias || !(joined instanceof TabularDataDefinition) || !joined.dataSourceItem) continue;
+                if (itemJoins.some(existing => existing.alias === table.alias)) continue;
+                itemJoins.push({
+                    alias: table.alias,
+                    joinConditions: table.joinConditions ?? [],
+                    dataSourceItem: joined.dataSourceItem,
+                    fields: (joined.fields ?? []).filter(field => !!field),
+                });
+            }
+            joins.set(key, itemJoins);
+        }
+        return joins;
     }
 
     // A new field with only what identifies the field in the data, so a visualization's own state (label, filter,

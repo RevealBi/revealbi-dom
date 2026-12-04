@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    BarChartVisualization, ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
     MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, TextField
 } from "../../index";
 
@@ -115,6 +115,43 @@ describe("loading data sources and items", () => {
         expect(fieldNames(itemOf(loaded, 0))).toEqual(["Region"]);
     });
 
+    it("gives a loaded item its joins, so a visualization added on it writes the same AdditionalTables", () => {
+        const loaded = RdashDocument.loadFromJson(joinedDocument().toJsonString());
+        const item = itemOf(loaded, 0);
+        loaded.visualizations.push(new BarChartVisualization("Also by employee", item).setLabel("E.LastName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        expect(widgets[1].DataSpec.AdditionalTables).toEqual(widgets[0].DataSpec.AdditionalTables);
+        expect(widgets[1].DataSpec.AdditionalTables.map((table: any) => table.Alias)).toEqual(["E"]);
+    });
+
+    it("gives an item the union by alias of the joins of every visualization using it, the first declaration winning", () => {
+        const document = joinedDocument();
+        const orders = itemOf(document, 0);
+        const sameItem = () => {
+            const item = new MicrosoftSqlServerDataSourceItem("Orders", "Orders", orders.dataSource!);
+            item.id = orders.id;
+            item.fields = [new NumberField("EmployeeID"), new NumberField("CustomerID"), new NumberField("Freight")];
+            return item;
+        };
+        const reJoined = sameItem();
+        const managers = new MicrosoftSqlServerDataSourceItem("Managers", "Employees", orders.dataSource!);
+        managers.fields = [new NumberField("ManagerID"), new TextField("LastName")];
+        reJoined.join("E", "EmployeeID", "ManagerID", managers);
+        const customers = new MicrosoftSqlServerDataSourceItem("Customers", "Customers", orders.dataSource!);
+        customers.fields = [new NumberField("CustomerID"), new TextField("CompanyName")];
+        reJoined.join("C", "CustomerID", "CustomerID", customers);
+        document.visualizations.unshift(new ColumnChartVisualization("Unjoined", sameItem()).setLabel("EmployeeID").setValues("Freight"));
+        document.visualizations.push(new ColumnChartVisualization("By customer", reJoined).setLabel("C.CompanyName").setValues("Freight"));
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+        loaded.visualizations.push(new BarChartVisualization("New", itemOf(loaded, 0)).setLabel("C.CompanyName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        expect(widgets[0].DataSpec.AdditionalTables).toEqual([]);
+        expect(widgets[3].DataSpec.AdditionalTables).toEqual([widgets[1].DataSpec.AdditionalTables[0], widgets[2].DataSpec.AdditionalTables[1]]);
+        expect(widgets[3].DataSpec.AdditionalTables.map((table: any) => table.Alias)).toEqual(["E", "C"]);
+    });
+
     it("creates the HTTP Analysis Services data source from its mode", () => {
         const document = new RdashDocument("Cube");
         const dataSource = new HttpAnalysisServicesDataSource("SSAS");
@@ -152,7 +189,7 @@ describe("loading data sources and items", () => {
     });
 
     it("saves a loaded dashboard as it was read", () => {
-        for (const document of [sqlDocument(), restDocument()]) {
+        for (const document of [sqlDocument(), restDocument(), joinedDocument()]) {
             const json = document.toJsonString();
             expect(RdashDocument.loadFromJson(json).toJsonString()).toBe(json);
         }
@@ -168,6 +205,18 @@ describe("loading data sources and items", () => {
         expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
     });
 });
+
+function joinedDocument(): RdashDocument {
+    const dataSource = new MicrosoftSqlServerDataSource("SQL");
+    const orders = new MicrosoftSqlServerDataSourceItem("Orders", "Orders", dataSource);
+    orders.fields = [new NumberField("EmployeeID"), new NumberField("Freight")];
+    const employees = new MicrosoftSqlServerDataSourceItem("Employees", "Employees", dataSource);
+    employees.fields = [new NumberField("EmployeeID"), new TextField("LastName")];
+    orders.join("E", "EmployeeID", "EmployeeID", employees);
+    const document = new RdashDocument("Orders");
+    document.visualizations = [new ColumnChartVisualization("By employee", orders).setLabel("E.LastName").setValues("Freight")];
+    return document;
+}
 
 function restDocument(): RdashDocument {
     const rest = new RestDataSource("Sales API");
