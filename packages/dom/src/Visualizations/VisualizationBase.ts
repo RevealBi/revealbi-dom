@@ -103,7 +103,7 @@ export abstract class VisualizationBase implements IVisualization {
         if (this.dataDefinition instanceof TabularDataDefinition) {
             this.dataDefinition.fields = dataSourceItem.fields.map(field => CloneUtility.clone(field));
             this.dataDefinition.additionalTables = dataSourceItem["joinTables"].map(joinTable => {
-                const dataDefinition = new TabularDataDefinition();
+                const dataDefinition = joinTable.dataDefinition ? CloneUtility.clone(joinTable.dataDefinition) : new TabularDataDefinition();
                 dataDefinition.dataSourceItem = joinTable.dataSourceItem;
                 dataDefinition.fields = CloneUtility.clone(joinTable.fields);
 
