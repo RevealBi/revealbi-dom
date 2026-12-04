@@ -2,17 +2,20 @@ import { DataSourceProvider } from "../Constants/DataSourceProvider";
 import { DataSource } from "../../Data/DataSource";
 import { DataSourceItem } from "../../Data/DataSourceItem";
 import {
-    AmazonAthenaDataSource, AmazonRedshiftDataSource, AmazonS3DataSource, CsvDataSource, ExcelDataSource, GoogleBigQueryDataSource,
-    GoogleSheetsDataSource, HttpAnalysisServicesDataSource, JsonDataSource, LocalFileDataSource, MicrosoftAnalysisServicesDataSource,
+    AmazonAthenaDataSource, AmazonRedshiftDataSource, AmazonS3DataSource, AzureCosmosDbDataSource, ClickHouseDataSource, CsvDataSource,
+    CubeDataSource, DuckDbDataSource, ExcelDataSource, GoogleBigQueryDataSource,
+    GoogleSheetsDataSource, HttpAnalysisServicesDataSource, JsonDataSource, LocalFileDataSource, MariaDbDataSource, MicrosoftAnalysisServicesDataSource,
     MicrosoftAzureAnalysisServicesDataSource, MicrosoftAzureSqlServerDataSource, MicrosoftAzureSynapseAnalyticsDataSource,
     MicrosoftSqlServerDataSource, MongoDbDataSource, MySqlDataSource, ODataDataSource, OracleDataSource, PostgreSqlDataSource,
-    RestDataSource, SnowflakeDataSource, WebServiceDataSource
+    RestDataSource, SnowflakeDataSource, SqliteDataSource, WebServiceDataSource
 } from "../../Data/DataSources";
 import {
-    AmazonAthenaDataSourceItem, AmazonRedshiftDataSourceItem, AmazonS3DataSourceItem, GoogleBigQueryDataSourceItem, GoogleSheetsDataSourceItem,
+    AmazonAthenaDataSourceItem, AmazonRedshiftDataSourceItem, AmazonS3DataSourceItem, AzureCosmosDbDataSourceItem, ClickHouseDataSourceItem,
+    CubeDataSourceItem, DuckDbDataSourceItem, GoogleBigQueryDataSourceItem, GoogleSheetsDataSourceItem, MariaDbDataSourceItem,
     MicrosoftAnalysisServicesDataSourceItem, MicrosoftAzureAnalysisServicesDataSourceItem, MicrosoftAzureSqlServerDataSourceItem,
     MicrosoftAzureSynapseAnalyticsDataSourceItem, MicrosoftSqlServerDataSourceItem, MongoDbDataSourceItem, MySqlDataSourceItem,
-    ODataDataSourceItem, OracleDataSourceItem, PostgreSqlDataSourceItem, RestDataSourceItem, SnowflakeDataSourceItem, WebServiceDataSourceItem
+    ODataDataSourceItem, OracleDataSourceItem, PostgreSqlDataSourceItem, RestDataSourceItem, SnowflakeDataSourceItem, SqliteDataSourceItem,
+    WebServiceDataSourceItem
 } from "../../Data/DataSourceItems";
 import { RdashDocument } from "../../RdashDocument";
 import { TabularDataDefinition } from "../../Visualizations/DataDefinitions/TabularDataDefinition";
@@ -24,11 +27,16 @@ const dataSourceTypes: Partial<Record<string, Constructor<DataSource>>> = {
     [DataSourceProvider.AmazonAthena]: AmazonAthenaDataSource,
     [DataSourceProvider.AmazonRedshift]: AmazonRedshiftDataSource,
     [DataSourceProvider.AmazonS3]: AmazonS3DataSource,
+    [DataSourceProvider.AzureCosmosDB]: AzureCosmosDbDataSource,
+    [DataSourceProvider.ClickHouse]: ClickHouseDataSource,
     [DataSourceProvider.CSV]: CsvDataSource,
+    [DataSourceProvider.Cube]: CubeDataSource,
+    [DataSourceProvider.DuckDB]: DuckDbDataSource,
     [DataSourceProvider.GoogleBigQuery]: GoogleBigQueryDataSource,
     [DataSourceProvider.GoogleSheets]: GoogleSheetsDataSource,
     [DataSourceProvider.JSON]: JsonDataSource,
     [DataSourceProvider.LocalFile]: LocalFileDataSource,
+    [DataSourceProvider.MariaDB]: MariaDbDataSource,
     [DataSourceProvider.MicrosoftAnalysisServices]: MicrosoftAnalysisServicesDataSource,
     [DataSourceProvider.MicrosoftAzureAnalysisServices]: MicrosoftAzureAnalysisServicesDataSource,
     [DataSourceProvider.MicrosoftAzureSqlServer]: MicrosoftAzureSqlServerDataSource,
@@ -42,6 +50,7 @@ const dataSourceTypes: Partial<Record<string, Constructor<DataSource>>> = {
     [DataSourceProvider.PostgreSQL]: PostgreSqlDataSource,
     [DataSourceProvider.REST]: RestDataSource,
     [DataSourceProvider.Snowflake]: SnowflakeDataSource,
+    [DataSourceProvider.SQLite]: SqliteDataSource,
     [DataSourceProvider.WebService]: WebServiceDataSource,
 };
 
@@ -49,8 +58,13 @@ const dataSourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> 
     [DataSourceProvider.AmazonAthena]: AmazonAthenaDataSourceItem,
     [DataSourceProvider.AmazonRedshift]: AmazonRedshiftDataSourceItem,
     [DataSourceProvider.AmazonS3]: AmazonS3DataSourceItem,
+    [DataSourceProvider.AzureCosmosDB]: AzureCosmosDbDataSourceItem,
+    [DataSourceProvider.ClickHouse]: ClickHouseDataSourceItem,
+    [DataSourceProvider.Cube]: CubeDataSourceItem,
+    [DataSourceProvider.DuckDB]: DuckDbDataSourceItem,
     [DataSourceProvider.GoogleBigQuery]: GoogleBigQueryDataSourceItem,
     [DataSourceProvider.GoogleSheets]: GoogleSheetsDataSourceItem,
+    [DataSourceProvider.MariaDB]: MariaDbDataSourceItem,
     [DataSourceProvider.MicrosoftAnalysisServices]: MicrosoftAnalysisServicesDataSourceItem,
     [DataSourceProvider.MicrosoftAzureAnalysisServices]: MicrosoftAzureAnalysisServicesDataSourceItem,
     [DataSourceProvider.MicrosoftAzureSqlServer]: MicrosoftAzureSqlServerDataSourceItem,
@@ -62,6 +76,7 @@ const dataSourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> 
     [DataSourceProvider.Oracle]: OracleDataSourceItem,
     [DataSourceProvider.PostgreSQL]: PostgreSqlDataSourceItem,
     [DataSourceProvider.Snowflake]: SnowflakeDataSourceItem,
+    [DataSourceProvider.SQLite]: SqliteDataSourceItem,
     [DataSourceProvider.WebService]: WebServiceDataSourceItem,
 };
 
