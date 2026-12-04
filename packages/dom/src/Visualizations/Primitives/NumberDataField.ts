@@ -61,6 +61,7 @@ export class NumberDataField extends DataField {
     /**
      * Gets or sets the filter on the value's aggregated result: it keeps the categories whose aggregated value matches the rule,
      * such as the top 3 categories by this value (`NumberRuleType.TopItems` with a value of 3).
+     * The rule is applied only when the filter's `filterType` is `FilterType.FilterByRule`.
      * To filter the source rows before they are aggregated, use `addDataFilter` or the data source item field's `dataFilter` instead.
      */
     @JsonProperty("Filter", { type: NumberFilter })

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ColumnChartVisualization, DataSourceItem, NumberDataField, NumberField, NumberFilter, NumberRuleType, RdashDocument, TextField } from "../../index";
+import { ColumnChartVisualization, DataSourceItem, FilterType, NumberDataField, NumberField, NumberFilter, NumberRuleType, RdashDocument, TextField } from "../../index";
 
 const topItems = (count: number) => {
     const filter = new NumberFilter();
+    filter.filterType = FilterType.FilterByRule;
     filter.ruleType = NumberRuleType.TopItems;
     filter.value = count;
     return filter;
@@ -23,7 +24,7 @@ describe("NumberDataField filter", () => {
 
         const widget: any = (revenueByProduct(revenue).toJson() as any).Widgets[0];
 
-        expect(widget.VisualizationDataSpec.Values[0].SummarizationField.Filter).toMatchObject({ _type: "NumberFilterType", RuleType: "TopItems", Value: 3 });
+        expect(widget.VisualizationDataSpec.Values[0].SummarizationField.Filter).toMatchObject({ _type: "NumberFilterType", FilterType: "FilterByRule", RuleType: "TopItems", Value: 3 });
         expect(widget.DataSpec.Fields.find((field: any) => field.FieldName === "Revenue").Filter).toBeUndefined();
     });
 
@@ -35,6 +36,7 @@ describe("NumberDataField filter", () => {
         const loaded = RdashDocument.loadFromJson(json);
         const value = (loaded.visualizations[0] as ColumnChartVisualization).values[0].dataField as NumberDataField;
 
+        expect(value.filter?.filterType).toBe(FilterType.FilterByRule);
         expect(value.filter?.ruleType).toBe(NumberRuleType.TopItems);
         expect(value.filter?.value).toBe(3);
         expect(loaded.toJson()).toEqual(JSON.parse(json));
