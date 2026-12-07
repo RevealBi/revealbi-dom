@@ -15,11 +15,18 @@ const connectors = [
     { provider: "CUBE", dataSource: CubeDataSource, item: CubeDataSourceItem, serverProcessing: false },
 ];
 
-const save = (item: DataSourceItem): any => {
+// The parts of the saved dashboard JSON that these tests read.
+interface SavedProperties { [key: string]: unknown }
+interface SavedDashboard {
+    DataSources: { Id: string; Properties: SavedProperties }[];
+    Widgets: { DataSpec: { DataSourceItem: { Id: string; DataSourceId: string; Title: string; Properties: SavedProperties } } }[];
+}
+
+const save = (item: DataSourceItem): SavedDashboard => {
     item.fields = [new NumberField("Amount")];
     const document = new RdashDocument("Connectors");
     document.visualizations.push(new GridVisualization("Grid", item).setColumns("Amount"));
-    return document.toJson();
+    return document.toJson() as SavedDashboard;
 };
 
 describe("data sources whose connection the server sets", () => {
@@ -31,7 +38,7 @@ describe("data sources whose connection the server sets", () => {
 
         const json = save(item);
         const savedItem = json.Widgets[0].DataSpec.DataSourceItem;
-        const savedSource = json.DataSources.find((ds: any) => ds.Id === "sales-ds");
+        const savedSource = json.DataSources.find(ds => ds.Id === "sales-ds");
 
         expect(savedSource).toEqual({
             _type: "DataSourceType", Id: "sales-ds", Provider: provider, Description: "Sales", Subtitle: "Northwind", Properties: {}
@@ -61,7 +68,7 @@ describe("data sources whose connection the server sets", () => {
 
         const document = RdashDocument.loadFromJson(JSON.stringify(sdkJson));
         const item = document.visualizations[0].dataDefinition!.dataSourceItem!;
-        const json: any = document.toJson();
+        const json = document.toJson() as SavedDashboard;
 
         expect(document.dataSources[0]).toBeInstanceOf(dataSource);
         expect(item).toBeInstanceOf(Item);
