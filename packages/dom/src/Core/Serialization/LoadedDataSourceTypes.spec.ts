@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-    ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
-    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, TextField
+    BarChartVisualization, ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter
 } from "../../index";
 
 const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
@@ -115,6 +115,68 @@ describe("loading data sources and items", () => {
         expect(fieldNames(itemOf(loaded, 0))).toEqual(["Region"]);
     });
 
+    it("gives a loaded item its joins, so a visualization added on it writes the same AdditionalTables", () => {
+        const loaded = RdashDocument.loadFromJson(joinedDocument().toJsonString());
+        const item = itemOf(loaded, 0);
+        loaded.visualizations.push(new BarChartVisualization("Also by employee", item).setLabel("E.LastName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        expect(widgets[1].DataSpec.AdditionalTables).toEqual(widgets[0].DataSpec.AdditionalTables);
+        expect(widgets[1].DataSpec.AdditionalTables.map((table: any) => table.Alias)).toEqual(["E"]);
+    });
+
+    it("gives an item only its own visualization's joins, as Reveal names each visualization's tables on its own", () => {
+        const document = joinedDocument();
+        const orders = itemOf(document, 0);
+        const sameItem = () => {
+            const item = new MicrosoftSqlServerDataSourceItem("Orders", "Orders", orders.dataSource!);
+            item.id = orders.id;
+            item.fields = [new NumberField("EmployeeID"), new NumberField("CustomerID"), new NumberField("Freight")];
+            return item;
+        };
+        const unjoined = sameItem();
+        unjoined.processDataOnServer = true;
+        // Another table under the alias of the first visualization's, as the Reveal editor writes it.
+        const byCustomer = sameItem();
+        const customers = new MicrosoftSqlServerDataSourceItem("Customers", "Customers", orders.dataSource!);
+        customers.fields = [new NumberField("CustomerID"), new TextField("CompanyName")];
+        byCustomer.join("E", "CustomerID", "CustomerID", customers);
+        document.visualizations.unshift(new ColumnChartVisualization("Unjoined", unjoined).setLabel("EmployeeID").setValues("Freight"));
+        document.visualizations.push(new ColumnChartVisualization("By customer", byCustomer).setLabel("E.CompanyName").setValues("Freight"));
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+
+        expect(fieldNames(itemOf(loaded, 0))).toEqual(["EmployeeID", "CustomerID", "Freight"]);
+        expect(fieldNames(itemOf(loaded, 2))).toEqual(["EmployeeID", "CustomerID", "Freight", "E.CustomerID", "E.CompanyName"]);
+        loaded.visualizations.push(new BarChartVisualization("Unjoined", itemOf(loaded, 0)).setLabel("EmployeeID").setValues("Freight"));
+        loaded.visualizations.push(new BarChartVisualization("By customer", itemOf(loaded, 2)).setLabel("E.CompanyName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        expect(widgets[3].DataSpec.AdditionalTables).toEqual([]);
+        expect(widgets[3].DataSpec.DataSourceItem.Properties.ServerAggregation).toBe(true);
+        expect(widgets[4].DataSpec.AdditionalTables).toEqual(widgets[2].DataSpec.AdditionalTables);
+        expect(widgets[4].DataSpec.AdditionalTables[0].DataSpec.DataSourceItem.Title).toBe("Customers");
+    });
+
+    it("keeps a joined table's field filters and transposition in a visualization added on the loaded item", () => {
+        const document = joinedDocument();
+        const joined = (document.visualizations[0].dataDefinition as any).additionalTables[0].dataDefinition;
+        const filter = new TextFilter();
+        filter.ruleType = StringRuleType.StartsWith;
+        filter.value = "D";
+        joined.fields[1].dataFilter = filter;
+        joined.isTransposed = true;
+        joined.transposedFields = [new TextField("LastName")];
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+        loaded.visualizations.push(new BarChartVisualization("Also by employee", itemOf(loaded, 0)).setLabel("E.LastName").setValues("Freight"));
+
+        const widgets = (loaded.toJson() as any).Widgets;
+        const table = widgets[1].DataSpec.AdditionalTables[0].DataSpec;
+        expect(widgets[1].DataSpec.AdditionalTables).toEqual(widgets[0].DataSpec.AdditionalTables);
+        expect(table.IsTransposed).toBe(true);
+        expect(table.TransposedFields.map((field: any) => field.FieldName)).toEqual(["LastName"]);
+        expect(table.Fields[1].Filter.Value).toBe("D");
+    });
+
     it("creates the HTTP Analysis Services data source from its mode", () => {
         const document = new RdashDocument("Cube");
         const dataSource = new HttpAnalysisServicesDataSource("SSAS");
@@ -152,7 +214,7 @@ describe("loading data sources and items", () => {
     });
 
     it("saves a loaded dashboard as it was read", () => {
-        for (const document of [sqlDocument(), restDocument()]) {
+        for (const document of [sqlDocument(), restDocument(), joinedDocument()]) {
             const json = document.toJsonString();
             expect(RdashDocument.loadFromJson(json).toJsonString()).toBe(json);
         }
@@ -168,6 +230,18 @@ describe("loading data sources and items", () => {
         expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
     });
 });
+
+function joinedDocument(): RdashDocument {
+    const dataSource = new MicrosoftSqlServerDataSource("SQL");
+    const orders = new MicrosoftSqlServerDataSourceItem("Orders", "Orders", dataSource);
+    orders.fields = [new NumberField("EmployeeID"), new NumberField("Freight")];
+    const employees = new MicrosoftSqlServerDataSourceItem("Employees", "Employees", dataSource);
+    employees.fields = [new NumberField("EmployeeID"), new TextField("LastName")];
+    orders.join("E", "EmployeeID", "EmployeeID", employees);
+    const document = new RdashDocument("Orders");
+    document.visualizations = [new ColumnChartVisualization("By employee", orders).setLabel("E.LastName").setValues("Freight")];
+    return document;
+}
 
 function restDocument(): RdashDocument {
     const rest = new RestDataSource("Sales API");
