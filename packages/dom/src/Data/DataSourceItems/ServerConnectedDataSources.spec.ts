@@ -61,7 +61,7 @@ describe("data sources whose connection the server sets", () => {
 
         const document = RdashDocument.loadFromJson(JSON.stringify(sdkJson));
         const item = document.visualizations[0].dataDefinition!.dataSourceItem!;
-        const json = document.toJson();
+        const json: any = document.toJson();
 
         expect(document.dataSources[0]).toBeInstanceOf(dataSource);
         expect(item).toBeInstanceOf(Item);
