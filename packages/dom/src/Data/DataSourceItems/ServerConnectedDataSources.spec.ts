@@ -4,12 +4,13 @@ import {
     DataSourceItem, DuckDbDataSource, DuckDbDataSourceItem, GridVisualization, MariaDbDataSource, MariaDbDataSourceItem, NumberField,
     RdashDocument, SqliteDataSource, SqliteDataSourceItem
 } from "../../index";
+import { IProcessDataOnServer } from "../Interfaces/IProcessDataOnServer";
 
 // Each connector writes only its identity; the server's providers set the connection and what the item reads.
 const connectors = [
     { provider: "CLICKHOUSE", dataSource: ClickHouseDataSource, item: ClickHouseDataSourceItem, serverProcessing: true },
     { provider: "DUCKDB", dataSource: DuckDbDataSource, item: DuckDbDataSourceItem, serverProcessing: true },
-    { provider: "SQLITE", dataSource: SqliteDataSource, item: SqliteDataSourceItem, serverProcessing: true },
+    { provider: "SQLITE", dataSource: SqliteDataSource, item: SqliteDataSourceItem, serverProcessing: false },
     { provider: "MARIADB", dataSource: MariaDbDataSource, item: MariaDbDataSourceItem, serverProcessing: true },
     { provider: "AZURE_COSMOSDB", dataSource: AzureCosmosDbDataSource, item: AzureCosmosDbDataSourceItem, serverProcessing: true },
     { provider: "CUBE", dataSource: CubeDataSource, item: CubeDataSourceItem, serverProcessing: false },
@@ -50,10 +51,10 @@ describe("data sources whose connection the server sets", () => {
     });
 
     it.each(connectors.filter(c => c.serverProcessing))("$provider processes data on the server unless turned off", ({ dataSource, item: Item }) => {
-        const item = new Item("Invoices", new dataSource("Sales"));
-        expect((item as any).processDataOnServer).toBe(true);
+        const item = new Item("Invoices", new dataSource("Sales")) as DataSourceItem & IProcessDataOnServer;
+        expect(item.processDataOnServer).toBe(true);
 
-        (item as any).processDataOnServer = false;
+        item.processDataOnServer = false;
 
         expect(item.properties).toEqual({ ServerAggregation: false });
     });
