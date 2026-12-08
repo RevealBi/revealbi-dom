@@ -13,7 +13,7 @@ export class GridColumnSort {
     }
 
     /**
-     * Gets or sets the rendered column name used for sorting.
+     * Gets or sets the name of the field used for sorting. Unlike the other grid settings, it is the field's name, not its caption.
      */
     @JsonProperty("ColumnName")
     columnName?: string;
