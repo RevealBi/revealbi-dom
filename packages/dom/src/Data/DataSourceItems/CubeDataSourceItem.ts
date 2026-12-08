@@ -6,6 +6,7 @@ import { CubeDataSource } from "../DataSources";
 export class CubeDataSourceItem extends DataSourceItem {
     constructor(title: string, dataSource: DataSource) {
         super(title, dataSource);
+        this.hasTabularData = false;
     }
 
     protected override createDataSourceInstance(dataSource: DataSource): DataSource {
