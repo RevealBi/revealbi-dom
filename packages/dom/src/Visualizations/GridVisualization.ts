@@ -90,13 +90,17 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
     /**
      * Shows a summary of a field's values, such as their sum, in the grid's summary row.
      * Reveal names a summarized column by its caption; this finds it from the field name.
+     * A field can have several summaries; adding one it already has changes nothing.
      * @param fieldName The name of the field to summarize.
      * @param summaryType The calculation. Sum by default.
      * @example
      * grid.summarize("Sales").summarize("Orders", GridSummaryType.Count);
      */
     summarize(fieldName: string, summaryType: GridSummaryType = GridSummaryType.Sum): this {
-        this.settings.summarizedColumns.push(new GridColumnSummary(this.getColumnCaption(fieldName), summaryType));
+        const caption = this.getColumnCaption(fieldName);
+        if (!this.settings.summarizedColumns.some(summary => summary.columnName === caption && summary.summaryType === summaryType)) {
+            this.settings.summarizedColumns.push(new GridColumnSummary(caption, summaryType));
+        }
         return this;
     }
 

@@ -113,6 +113,15 @@ describe("GridVisualization grid settings by field name", () => {
         ]);
     });
 
+    it("adds a field's summary once, keeping its other summaries", () => {
+        const grid = salesGrid().summarize("Amount").summarize("Amount", GridSummaryType.Average).summarize("Amount");
+
+        expect(savedGrid(grid).VisualizationSettings.SummarizedColumns).toEqual([
+            { ColumnName: "Amount", Operand: "Sum" },
+            { ColumnName: "Amount", Operand: "Average" }
+        ]);
+    });
+
     it("configures a column's settings by its caption, creating them once", () => {
         const grid = salesGrid()
             .configureColumn("region_code", column => column.pinPosition = GridColumnPinPosition.Left)
