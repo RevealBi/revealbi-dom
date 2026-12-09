@@ -16,6 +16,6 @@ export abstract class DimensionDataField extends DataField implements IDimension
     @JsonProperty("ExpandedItems", { type: PrimitiveArray })
     expandedItems: string[] = [];
 
-    @JsonProperty("sortByField")
+    @JsonProperty("SortByField")
     sortByField?: string;
 }
