@@ -33,6 +33,15 @@ export abstract class GridVisualizationSettingsBase extends VisualizationSetting
     public fontSize: FontSize = FontSize.Small;
 
     /**
+     * Gets or sets the HideGrandTotals setting. Reveal writes it on every grid, pivot and sparkline,
+     * and reads it only when it converts a legacy XMLA grid into a pivot; it is kept so a load and
+     * save doesn't drop it. Setting it doesn't show or hide totals: a grid's summary row comes from
+     * summarizedColumns and a pivot's grand totals from showGrandTotals.
+     */
+    @JsonProperty("HideGrandTotals")
+    public hideGrandTotals: boolean = false;
+
+    /**
      * Gets or sets the alignment of text in a number field.
      */
     public get NumericFieldAlignment(): Alignment {
