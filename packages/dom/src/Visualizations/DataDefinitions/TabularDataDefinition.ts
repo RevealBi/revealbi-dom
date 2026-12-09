@@ -29,7 +29,7 @@ export class TabularDataDefinition extends DataDefinitionBase {
     @JsonProperty("QuickFilters", { type: VisualizationFilter })
     quickFilters: VisualizationFilter[] = [];
     
-    @JsonProperty("SummarizationSpec")
+    @JsonProperty("SummarizationSpec", { type: SummarizationSpec })
     summarizationSpec?: SummarizationSpec;
 
     @JsonProperty("AdditionalTables", { type: AdditionalTable })
