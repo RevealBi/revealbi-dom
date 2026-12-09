@@ -60,26 +60,21 @@ export class JsonConvert {
         return value.map((item: any) => {
             // Like Reveal.Sdk.Dom, only an object can be kept as read; anything else still fails the document.
             if (!propertyOptions?.fallback || item === null || typeof item !== "object" || Array.isArray(item)) {
-                return this.deserializeItem(item, propertyOptions, type);
+                return this.deserializeValue(item, propertyOptions, type);
             }
             try {
-                return this.deserializeItem(item, propertyOptions, type);
+                return this.deserializeValue(item, propertyOptions, type);
             } catch (error) {
                 return propertyOptions.fallback(JSON.parse(JSON.stringify(item)), error);
             }
-        });
-    }
-
-    private static deserializeItem(item: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
-        if (propertyOptions && propertyOptions.converter) {
-            type = propertyOptions.converter(item)
-        }
-        return this.deserializeObject(item, type)
+        }).filter((item: any) => item !== undefined); // an item the converter skipped
     }
 
     static deserializeValue(value: any, propertyOptions: JsonPropertyOptions, type: JsonConstructor) {
         if (propertyOptions && propertyOptions.converter) {
-            type = propertyOptions.converter(value)
+            const converted = propertyOptions.converter(value);
+            if (converted === undefined) return undefined;
+            type = converted;
         }
         return this.deserializeObject(value, type);
     }

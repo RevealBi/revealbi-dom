@@ -3,6 +3,7 @@ import { NumberDataField } from "../../../Visualizations/Primitives/NumberDataFi
 import { TextDataField } from "../../../Visualizations/Primitives/TextDataField";
 import { SchemaTypeNames } from "../../Constants/SchemaTypeNames";
 
+/** Returns undefined for an unknown field type, so the field is skipped as Reveal does, instead of failing the dashboard. */
 export function dataFieldConverter(json: any) {
     const dataFieldType = json["_type"];
     switch (dataFieldType) {
@@ -13,6 +14,6 @@ export function dataFieldConverter(json: any) {
         case SchemaTypeNames.SummarizationValueFieldType:
             return NumberDataField;
         default:
-            throw new Error(`Data Field not supported: ${dataFieldType}`); 
+            return undefined;
     }
 }
