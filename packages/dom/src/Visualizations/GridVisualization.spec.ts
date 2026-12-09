@@ -26,36 +26,41 @@ function savedGrid(grid: GridVisualization): any {
 }
 
 describe("GridVisualization grid settings by field name", () => {
-    it("groups by a field's caption, as Reveal names a grouped column", () => {
+    it("groups by field name, not caption, as Reveal names a grouped column", () => {
         const grid = salesGrid().groupBy("region_code").groupBy("Country", SortingType.Desc);
 
         expect(savedGrid(grid).VisualizationSettings.GroupedColumns).toEqual([
-            { ColumnName: "Sales Region", SortDirection: "Asc" },
+            { ColumnName: "region_code", SortDirection: "Asc" },
             { ColumnName: "Country", SortDirection: "Desc" }
         ]);
     });
 
-    it("names a column by its user caption first, as Reveal does", () => {
+    it("names columns by field name even when the field has a user caption", () => {
         const json = JSON.parse(new RdashDocument("Sales").toJsonString());
         const widget = savedGrid(salesGrid());
         widget.DataSpec.Fields.find((field: any) => field.FieldName === "region_code").UserCaption = "My Region";
         json.Widgets = [widget];
         const grid = RdashDocument.loadFromJson(JSON.stringify(json)).visualizations[0] as GridVisualization;
 
-        grid.groupBy("region_code");
+        grid.groupBy("region_code").summarize("region_code", GridSummaryType.Count).configureColumn("region_code", column => column.width = 80);
 
-        expect(grid.settings.groupedColumns.map(group => group.columnName)).toEqual(["My Region"]);
+        expect(grid.settings.groupedColumns.map(group => group.columnName)).toEqual(["region_code"]);
+        expect(grid.settings.summarizedColumns.map(summary => summary.columnName)).toEqual(["region_code"]);
+        expect(grid.settings.columnSettings.map(column => column.columnName)).toEqual(["region_code"]);
     });
 
-    it("names a column by its field name when its label is blank", () => {
-        const country = new TextField("Country");
-        country.fieldLabel = "  ";
-        const item = new DataSourceItem("Sales", new DataSource());
-        item.fields = [country];
+    it("configures the column settings the visualization editor saved for a field, instead of adding a second entry", () => {
+        const json = JSON.parse(new RdashDocument("Sales").toJsonString());
+        const widget = savedGrid(salesGrid());
+        widget.VisualizationSettings.VisualizationColumns = [{ ColumnName: "region_code", Width: 150 }];
+        json.Widgets = [widget];
+        const grid = RdashDocument.loadFromJson(JSON.stringify(json)).visualizations[0] as GridVisualization;
 
-        const grid = new GridVisualization("Sales", item).setColumns("Country").groupBy("Country");
+        grid.configureColumn("region_code", column => column.pinPosition = GridColumnPinPosition.Left);
 
-        expect(grid.settings.groupedColumns.map(group => group.columnName)).toEqual(["Country"]);
+        const columns = savedGrid(grid).VisualizationSettings.VisualizationColumns;
+        expect(columns).toHaveLength(1);
+        expect(columns[0]).toMatchObject({ ColumnName: "region_code", Pinning: "Left", Width: 150 });
     });
 
     it("replaces a field's grouping when it is grouped again", () => {
@@ -63,7 +68,7 @@ describe("GridVisualization grid settings by field name", () => {
 
         expect(savedGrid(grid).VisualizationSettings.GroupedColumns).toEqual([
             { ColumnName: "Country", SortDirection: "Asc" },
-            { ColumnName: "Sales Region", SortDirection: "Desc" }
+            { ColumnName: "region_code", SortDirection: "Desc" }
         ]);
     });
 
@@ -73,9 +78,9 @@ describe("GridVisualization grid settings by field name", () => {
 
         expect(sortedThenGrouped.DataSpec.Fields[0].Sorting).toBe("Desc");
         expect(sortedThenGrouped.VisualizationSettings.SortedColumns).toEqual([{ ColumnName: "region_code", SortDirection: "Desc" }]);
-        expect(sortedThenGrouped.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "Sales Region", SortDirection: "Desc" }]);
+        expect(sortedThenGrouped.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "region_code", SortDirection: "Desc" }]);
         expect(groupedThenSorted.DataSpec.Fields[0].Sorting).toBe("Asc");
-        expect(groupedThenSorted.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "Sales Region", SortDirection: "Asc" }]);
+        expect(groupedThenSorted.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "region_code", SortDirection: "Asc" }]);
     });
 
     it("keeps a sorted field's place among the sorts when grouping it", () => {
@@ -94,7 +99,7 @@ describe("GridVisualization grid settings by field name", () => {
         expect(groupedWithNone.DataSpec.Fields[0].Sorting).toBe("Desc");
         expect(groupedWithNone.VisualizationSettings.SortedColumns).toEqual([{ ColumnName: "region_code", SortDirection: "Desc" }]);
         expect(sortRemoved.DataSpec.Fields[0].Sorting).toBe("None");
-        expect(sortRemoved.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "Sales Region", SortDirection: "Desc" }]);
+        expect(sortRemoved.VisualizationSettings.GroupedColumns).toEqual([{ ColumnName: "region_code", SortDirection: "Desc" }]);
     });
 
     it("leaves an unsorted field unsorted when grouping it, so the group's direction applies", () => {
@@ -104,12 +109,12 @@ describe("GridVisualization grid settings by field name", () => {
         expect(saved.VisualizationSettings.SortedColumns).toEqual([]);
     });
 
-    it("summarizes several fields by their captions", () => {
+    it("summarizes several fields by field name", () => {
         const grid = salesGrid().summarize("Amount").summarize("region_code", GridSummaryType.Count);
 
         expect(savedGrid(grid).VisualizationSettings.SummarizedColumns).toEqual([
             { ColumnName: "Amount", Operand: "Sum" },
-            { ColumnName: "Sales Region", Operand: "Count" }
+            { ColumnName: "region_code", Operand: "Count" }
         ]);
     });
 
@@ -122,14 +127,14 @@ describe("GridVisualization grid settings by field name", () => {
         ]);
     });
 
-    it("configures a column's settings by its caption, creating them once", () => {
+    it("configures a column's settings by field name, creating them once", () => {
         const grid = salesGrid()
             .configureColumn("region_code", column => column.pinPosition = GridColumnPinPosition.Left)
             .configureColumn("region_code", column => column.width = 120);
 
         const columns = savedGrid(grid).VisualizationSettings.VisualizationColumns;
         expect(columns).toHaveLength(1);
-        expect(columns[0]).toMatchObject({ ColumnName: "Sales Region", Pinning: "Left", Width: 120 });
+        expect(columns[0]).toMatchObject({ ColumnName: "region_code", Pinning: "Left", Width: 120 });
     });
 
     it("sorts by setting the field's sorting, which Reveal sorts the grid by, and orders the sorts by field name", () => {
@@ -172,7 +177,7 @@ describe("GridVisualization grid settings by field name", () => {
 
         const loaded = RdashDocument.loadFromJson(document.toJsonString()).visualizations[0] as GridVisualization;
 
-        expect(loaded.settings.groupedColumns.map(group => group.columnName)).toEqual(["Sales Region"]);
+        expect(loaded.settings.groupedColumns.map(group => group.columnName)).toEqual(["region_code"]);
         expect(loaded.settings.summarizedColumns.map(summary => summary.columnName)).toEqual(["Amount"]);
         expect(loaded.settings.sortedColumns.map(sort => sort.columnName)).toEqual(["Amount"]);
     });

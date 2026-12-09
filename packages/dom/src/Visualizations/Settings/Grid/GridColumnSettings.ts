@@ -14,7 +14,7 @@ export class GridColumnSettings {
     }
 
     /**
-     * Gets or sets the rendered column name that these settings apply to.
+     * Gets or sets the name of the field whose column these settings apply to: its field name, not its caption.
      */
     @JsonProperty("ColumnName")
     columnName?: string;

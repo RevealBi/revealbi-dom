@@ -13,7 +13,7 @@ export class GridColumnGrouping {
     }
 
     /**
-     * Gets or sets the rendered column name used for grouping.
+     * Gets or sets the name of the field used for grouping: its field name, not its caption.
      */
     @JsonProperty("ColumnName")
     columnName?: string;

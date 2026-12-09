@@ -67,7 +67,6 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
 
     /**
      * Groups the grid's rows by a field, after any grouping already set; grouping it again replaces its direction.
-     * Reveal names a grouped column by its caption; this finds it from the field name.
      * Reveal groups a sorted field in the direction of its sort, so if the field is sorted, its sort takes this direction too,
      * keeping its place among the sorts.
      * @param fieldName The name of the field to group by.
@@ -76,9 +75,8 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
      * grid.groupBy("Region").groupBy("Country", SortingType.Desc);
      */
     groupBy(fieldName: string, sortDirection: SortingType = SortingType.Asc): this {
-        const caption = this.getColumnCaption(fieldName);
-        this.settings.groupedColumns = this.settings.groupedColumns.filter(group => group.columnName !== caption);
-        this.settings.groupedColumns.push(new GridColumnGrouping(caption, sortDirection));
+        this.settings.groupedColumns = this.settings.groupedColumns.filter(group => group.columnName !== fieldName);
+        this.settings.groupedColumns.push(new GridColumnGrouping(fieldName, sortDirection));
         const field = this.findField(fieldName);
         if (field && field.sorting !== SortingType.None && sortDirection !== SortingType.None) {
             field.sorting = sortDirection;
@@ -89,7 +87,6 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
 
     /**
      * Shows a summary of a field's values, such as their sum, in the grid's summary row.
-     * Reveal names a summarized column by its caption; this finds it from the field name.
      * A field can have several summaries; adding one it already has changes nothing.
      * @param fieldName The name of the field to summarize.
      * @param summaryType The calculation. Sum by default.
@@ -97,9 +94,8 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
      * grid.summarize("Sales").summarize("Orders", GridSummaryType.Count);
      */
     summarize(fieldName: string, summaryType: GridSummaryType = GridSummaryType.Sum): this {
-        const caption = this.getColumnCaption(fieldName);
-        if (!this.settings.summarizedColumns.some(summary => summary.columnName === caption && summary.summaryType === summaryType)) {
-            this.settings.summarizedColumns.push(new GridColumnSummary(caption, summaryType));
+        if (!this.settings.summarizedColumns.some(summary => summary.columnName === fieldName && summary.summaryType === summaryType)) {
+            this.settings.summarizedColumns.push(new GridColumnSummary(fieldName, summaryType));
         }
         return this;
     }
@@ -126,25 +122,23 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
         }
         this.settings.sortedColumns = sortedColumns;
         if (sortDirection !== SortingType.None) {
-            const caption = this.getColumnCaption(fieldName);
-            this.settings.groupedColumns.filter(group => group.columnName === caption).forEach(group => group.sortDirection = sortDirection);
+            this.settings.groupedColumns.filter(group => group.columnName === fieldName).forEach(group => group.sortDirection = sortDirection);
         }
         return this;
     }
 
     /**
      * Configures the settings of a field's column, such as its width, pinning or hyperlink.
-     * Reveal names a column's settings by its caption; this finds them from the field name, and creates them the first time.
+     * Creates the column's settings the first time.
      * @param fieldName The name of the column's field.
      * @param callback Changes the column's settings.
      * @example
      * grid.configureColumn("Region", column => column.pinPosition = GridColumnPinPosition.Left);
      */
     configureColumn(fieldName: string, callback: (settings: GridColumnSettings) => void): this {
-        const caption = this.getColumnCaption(fieldName);
-        let columnSettings = this.settings.columnSettings.find(column => column.columnName === caption);
+        let columnSettings = this.settings.columnSettings.find(column => column.columnName === fieldName);
         if (!columnSettings) {
-            columnSettings = new GridColumnSettings(caption);
+            columnSettings = new GridColumnSettings(fieldName);
             this.settings.columnSettings.push(columnSettings);
         }
         callback(columnSettings);
@@ -155,12 +149,5 @@ export class GridVisualization extends Visualization<GridVisualizationSettings> 
         return this.dataDefinition instanceof TabularDataDefinition
             ? this.dataDefinition.fields.find(field => field.fieldName === fieldName) as FieldBase<IFilter> | undefined
             : undefined;
-    }
-
-    // The caption Reveal names the column by: its user caption, else its label, else its field name.
-    private getColumnCaption(fieldName: string): string {
-        const field = this.findField(fieldName);
-        const userCaption: string | undefined = field?.["userCaption"];
-        return [userCaption, field?.fieldLabel].find(caption => caption != null && caption.trim() !== "") ?? fieldName;
     }
 }

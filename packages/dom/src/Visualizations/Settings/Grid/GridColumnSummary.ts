@@ -13,7 +13,7 @@ export class GridColumnSummary {
     }
 
     /**
-     * Gets or sets the rendered column name to summarize.
+     * Gets or sets the name of the field to summarize: its field name, not its caption.
      */
     @JsonProperty("ColumnName")
     columnName?: string;

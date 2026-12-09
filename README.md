@@ -199,9 +199,9 @@ const grid = new GridVisualization("Orders", ordersItem)
     });
 ```
 
-Reveal names a grouped, summarized or configured column by its caption (the field's label), not its field name;
-`groupBy`, `summarize` and `configureColumn` find the caption from the field name. The `settings.groupedColumns`,
-`settings.summarizedColumns` and `settings.columnSettings` lists take the caption directly.
+Reveal names a grouped, summarized, sorted or configured column by its field name, not its caption (the field's label),
+and so do the `settings.groupedColumns`, `settings.summarizedColumns`, `settings.sortedColumns` and
+`settings.columnSettings` lists.
 
 Reveal sorts a grid by the sorting of its fields. `settings.sortedColumns`, which names fields by field name, only sets
 the order of those sorts, and Reveal drops an entry whose field isn't sorted. `sortBy` sets both, and throws when the
