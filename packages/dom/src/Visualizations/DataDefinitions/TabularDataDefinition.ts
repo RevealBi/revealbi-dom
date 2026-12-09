@@ -20,6 +20,8 @@ export class TabularDataDefinition extends DataDefinitionBase {
     @JsonProperty("IsTransposed")
     isTransposed: boolean = false;
 
+    // A field's IsHidden is not kept on either list: Reveal ignores it, and a grid column is hidden
+    // by its own IsHidden (TabularColumn). See #73 and RevealBi/Reveal.Sdk.Dom#440.
     @JsonProperty("Fields", { converter: fieldsConverter })
     fields: IField[] = [];
 
