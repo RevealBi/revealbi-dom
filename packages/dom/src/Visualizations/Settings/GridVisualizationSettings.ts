@@ -20,7 +20,8 @@ export class GridVisualizationSettings extends GridVisualizationSettingsBase {
     groupedColumns: GridColumnGrouping[] = [];
 
     /**
-     * Gets or sets the columns used to sort rows, in sorting priority order.
+     * Gets or sets the order of the grid's sorts. Reveal sorts a grid by the sorting of its fields and only uses this list
+     * to order those sorts: an entry whose field isn't sorted is dropped. Use `GridVisualization.sortBy` to set both.
      */
     @JsonProperty("SortedColumns", { type: GridColumnSort })
     sortedColumns: GridColumnSort[] = [];

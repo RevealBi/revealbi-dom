@@ -10,7 +10,7 @@ export abstract class GridVisualizationSettingsBase extends VisualizationSetting
 
     /**
      * Gets or sets the appearance and behavior settings for individual grid columns.
-     * A column is identified by its rendered column name.
+     * A column is identified by its field name, not its caption.
      */
     @JsonProperty("VisualizationColumns", { type: GridColumnSettings })
     public columnSettings: GridColumnSettings[] = [];

@@ -172,3 +172,41 @@ New documents use **format 8**, and new date filters have unique GUIDs. Saved da
 The writer emits the date hierarchies, field settings, XMLA drill members, and single-value conditional formatting required by the new format. Older dashboards load, save, and import through the normal serialization path; loaded documents keep their version and legacy date values. Malformed JSON still reports a parse error.
 
 The tested runtime baseline is **Reveal SDK 2.2.1**, not a claim about the earliest supported release. SDK 1.7.3 rewrites date IDs regardless of the declared format and is incompatible with GUID-based creation.
+
+## Grid settings
+
+A grid can be saved already grouped, summarized and sorted, with pinned columns and hyperlinks; Reveal applies these
+settings when the dashboard opens, and users can still change them. Name each column by its field name:
+
+```ts
+import { GridVisualization, GridColumnHyperlink, GridColumnPinPosition, GridSummaryType,
+    SortingType, UrlLink, UrlLinkTarget } from "@revealbi/dom";
+
+const grid = new GridVisualization("Orders", ordersItem)
+    .setColumns("Region", "Country", "Customer", "Website", "Amount", "Orders")
+    .groupBy("Region")                                 // groups, in order; Asc by default
+    .groupBy("Country", SortingType.Desc)
+    .summarize("Amount")                               // the summary row; Sum by default
+    .summarize("Orders", GridSummaryType.Count)
+    .sortBy("Amount", SortingType.Desc)                // sorts, in order; Asc by default
+    .configureColumn("Customer", column => column.pinPosition = GridColumnPinPosition.Left)
+    .configureColumn("Website", column => column.hyperlink = new GridColumnHyperlink(
+        new UrlLink("Open website", "https://example.com", UrlLinkTarget.NewTab),
+        "Visit"))
+    .configureSettings(settings => {
+        settings.isPagingEnabled = true;
+        settings.pageSize = 100;
+    });
+```
+
+Reveal names a grouped, summarized, sorted or configured column by its field name, not its caption (the field's label),
+and so do the `settings.groupedColumns`, `settings.summarizedColumns`, `settings.sortedColumns` and
+`settings.columnSettings` lists.
+
+Reveal sorts a grid by the sorting of its fields. `settings.sortedColumns`, which names fields by field name, only sets
+the order of those sorts, and Reveal drops an entry whose field isn't sorted. `sortBy` sets both, and throws when the
+grid's data has no such field. `sortBy(field, SortingType.None)` removes a sort. Reveal sorts grouped fields first, in
+the order they are grouped, then the other sorted fields in the order of `settings.sortedColumns`.
+
+Reveal groups a sorted field in the direction of its sort, so `groupBy` and `sortBy` on the same field keep the two
+directions the same: the last call sets both, unless it passes `SortingType.None`.
