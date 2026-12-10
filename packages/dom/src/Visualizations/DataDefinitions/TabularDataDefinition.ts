@@ -20,6 +20,11 @@ export class TabularDataDefinition extends DataDefinitionBase {
     @JsonProperty("IsTransposed")
     isTransposed: boolean = false;
 
+    // A field's IsHidden is not kept on either list, on purpose. Reveal recomputes TransposedFields[].IsHidden
+    // from the grid columns, and pivots and charts don't use it. On a transposed widget Reveal does filter Fields
+    // by IsHidden before transposing, so a hidden row comes back after a load and save. The editor hides every
+    // field in Fields, which works the same as hiding none, so only hand-written dashboards lose that, and the DOM
+    // accepts it. See #73 and RevealBi/Reveal.Sdk.Dom#440.
     @JsonProperty("Fields", { converter: fieldsConverter })
     fields: IField[] = [];
 

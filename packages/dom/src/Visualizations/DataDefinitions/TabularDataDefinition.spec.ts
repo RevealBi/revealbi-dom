@@ -41,3 +41,22 @@ describe("widget field list sorting", () => {
         expect(saved.Widgets[0].DataSpec.FieldListSorting).toBe("None");
     });
 });
+
+describe("field IsHidden", () => {
+    it.each(["Fields", "TransposedFields"])("is dropped from %s on purpose through load and save", list => {
+        const json = documentWithGrid();
+        json.Widgets[0].DataSpec[list] = [
+            { FieldName: "Country", FieldType: "String", IsCalculated: false, IsHidden: true },
+            { FieldName: "Sales", FieldType: "Number", IsCalculated: false, IsHidden: false },
+            { FieldName: "OrderedOn", FieldType: "Date", IsCalculated: false, IsHidden: true },
+            { FieldName: "ShippedAt", FieldType: "DateTime", IsCalculated: false, IsHidden: true },
+            { FieldName: "OpensAt", FieldType: "Time", IsCalculated: false, IsHidden: true }
+        ];
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        const fields = saved.Widgets[0].DataSpec[list];
+        expect(fields.map((field: any) => field.FieldName)).toEqual(["Country", "Sales", "OrderedOn", "ShippedAt", "OpensAt"]);
+        fields.forEach((field: any) => expect(field).not.toHaveProperty("IsHidden"));
+    });
+});
