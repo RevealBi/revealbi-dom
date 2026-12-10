@@ -97,13 +97,14 @@ const resourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> = 
 export class LoadedDataSourceTypes {
 
     static apply(document: RdashDocument): void {
-        const providers = new Map<string, string>();
+        const dataSources = new Map<string, DataSource>();
         for (const dataSource of document.dataSources) {
             if (!dataSource) continue;
             const type = this.dataSourceType(dataSource);
             if (type) Object.setPrototypeOf(dataSource, type.prototype);
-            providers.set(dataSource.id, dataSource.provider);
+            dataSources.set(dataSource.id, dataSource);
         }
+        const providers = new Map([...dataSources].map(([id, dataSource]) => [id, dataSource.provider]));
 
         const fields = this.declaredFields(document);
 
@@ -112,9 +113,10 @@ export class LoadedDataSourceTypes {
             const item = dataDefinition?.dataSourceItem;
             if (!item) continue;
 
-            const type = (item.resourceItem && resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""])
-                ?? dataSourceItemTypes[providers.get(item.dataSourceId ?? "") ?? ""];
+            const wrapperType = item.resourceItem && resourceItemTypes[providers.get(item.resourceItem.dataSourceId ?? "") ?? ""];
+            const type = wrapperType ?? dataSourceItemTypes[providers.get(item.dataSourceId ?? "") ?? ""];
             if (type) Object.setPrototypeOf(item, type.prototype);
+            if (wrapperType) this.bindWrapperDataSources(item, dataSources);
 
             // Reveal keeps joins per visualization, and names each visualization's tables on its own (the first one is
             // always "A"), so an item takes only its own visualization's joins and joined fields; its other fields are the
@@ -127,6 +129,19 @@ export class LoadedDataSourceTypes {
                 (item as unknown as { _fields: IField[] })._fields = declared.map(field => this.fieldIdentity(field));
             }
             (item as unknown as { joinTables: JoinTable[] }).joinTables = this.declaredJoins(ownTabular);
+        }
+    }
+
+    // A wrapper item reads and updates its data source (what reads the data) and its resource data source (headers, URL,
+    // authentication), as one the library creates does, so they are bound to the document's own data sources.
+    private static bindWrapperDataSources(item: DataSourceItem, dataSources: Map<string, DataSource>): void {
+        // Assigned to the backing field, because the setter of some items sets the resource data source instead.
+        (item as unknown as { _dataSource: DataSource | null })._dataSource = dataSources.get(item.dataSourceId ?? "") ?? null;
+
+        const resource = dataSources.get(item.resourceItem?.dataSourceId ?? "");
+        if (resource && item.resourceItem) {
+            item.resourceItemDataSource = resource;
+            item.resourceItem.dataSource = resource;
         }
     }
 

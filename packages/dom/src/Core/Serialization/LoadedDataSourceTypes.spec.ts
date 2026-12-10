@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
     MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter,
     WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
@@ -242,6 +242,40 @@ describe("loading data sources and items", () => {
         expect(loaded.dataSources.find(dataSource => dataSource.id === item.dataSourceId)).toBeInstanceOf(CsvDataSource);
         expect(item).toBeInstanceOf(AmazonS3DataSourceItem);
         expect(item.key).toBe("sales.csv");
+    });
+
+    it("rebuilds the column config of a loaded Amazon S3 JSON item when its fields change", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document().toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        item.fields = [new TextField("Country")];
+
+        expect(item.dataSource).toBe(loaded.dataSources.find(dataSource => dataSource.id === item.dataSourceId));
+        expect(item.parameters["config"].columnsConfig.map((column: any) => column.key)).toEqual(["Country"]);
+    });
+
+    it("updates the loaded resource data source of a REST or web service item, without adding data sources", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const item = itemOf(loaded, 0) as RestDataSourceItem;
+            const resource = loaded.dataSources.find(dataSource => dataSource.id === item.resourceItem!.dataSourceId)!;
+
+            item.isAnonymous = true;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+            item.uri = "https://example.com/other.json";
+            item.useCsv();
+
+            expect(item.resourceItemDataSource).toBe(resource);
+            expect(resource.properties["_rpUseAnonymousAuthentication"]).toBe(true);
+            expect(resource.properties["Headers"]).toEqual(["authorization=Bearer token"]);
+            expect(resource.properties["Url"]).toBe("https://example.com/other.json");
+            expect(resource.properties["Result-Type"]).toBe(".csv");
+
+            // The loaded data sources, and the CSV one useCsv reads the data with: no other resource data source.
+            const loadedIds = loaded.dataSources.map(dataSource => dataSource.id);
+            const saved: any = loaded.toJson();
+            expect(saved.DataSources.map((dataSource: any) => dataSource.Id).sort()).toEqual([...loadedIds, item.dataSourceId].sort());
+        }
     });
 
     it("saves a loaded dashboard as it was read", () => {
