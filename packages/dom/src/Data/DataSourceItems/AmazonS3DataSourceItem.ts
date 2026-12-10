@@ -1,3 +1,4 @@
+import { registerJsonFactory } from "../../Core/Serialization/JsonConstruction";
 import { DataSource } from "../DataSource";
 import { DataSourceItem } from "../DataSourceItem";
 import { AmazonS3DataSource, CsvDataSource, ExcelDataSource, JsonDataSource } from "../DataSources";
@@ -16,6 +17,9 @@ export class AmazonS3DataSourceItem extends DataSourceItem {
         this.resourceItem.title = title;
         this.setResourceDataSource(dataSource ?? new DataSource());
     }
+
+    // A copy takes its state from the source, not from a new resource item and data source.
+    static { registerJsonFactory(this, () => Object.setPrototypeOf(new DataSourceItem(), AmazonS3DataSourceItem.prototype)); }
 
     /**
      * Gets the data source (JSON, CSV or Excel) the item reads the file with. Setting it sets the Amazon S3 data source

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-    BarChartVisualization, ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
-    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter
+    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter,
+    WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
 
 const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
@@ -213,21 +214,54 @@ describe("loading data sources and items", () => {
         expect(fieldNames(item)).toEqual(["Region", "Total"]);
     });
 
+    it("creates a web service item from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(webServiceDocument().toJsonString());
+        const item = itemOf(loaded, 0) as WebServiceDataSourceItem;
+
+        expect(item).toBeInstanceOf(WebServiceDataSourceItem);
+        expect(item.url).toBe("https://example.com/sales.json");
+        expect(loaded.dataSources.find(dataSource => dataSource.id === "web")).toBeInstanceOf(WebServiceDataSource);
+        expect(fieldNames(item)).toEqual(["Region", "Total"]);
+    });
+
+    it("creates an Amazon S3 item from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document().toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        expect(item).toBeInstanceOf(AmazonS3DataSourceItem);
+        expect(item.bucketName).toBe("sales");
+        expect(item.key).toBe("sales.json");
+        expect(loaded.dataSources.find(dataSource => dataSource.id === "s3")).toBeInstanceOf(AmazonS3DataSource);
+        expect(fieldNames(item)).toEqual(["Region", "Total"]);
+    });
+
+    it("creates an Amazon S3 item that reads a CSV file from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document(true).toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        expect(loaded.dataSources.find(dataSource => dataSource.id === item.dataSourceId)).toBeInstanceOf(CsvDataSource);
+        expect(item).toBeInstanceOf(AmazonS3DataSourceItem);
+        expect(item.key).toBe("sales.csv");
+    });
+
     it("saves a loaded dashboard as it was read", () => {
-        for (const document of [sqlDocument(), restDocument(), joinedDocument()]) {
+        for (const document of [sqlDocument(), restDocument(), webServiceDocument(), amazonS3Document(), amazonS3Document(true), joinedDocument()]) {
             const json = document.toJsonString();
             expect(RdashDocument.loadFromJson(json).toJsonString()).toBe(json);
         }
     });
 
-    it("imports a loaded REST visualization without adding data sources", () => {
-        const loaded = RdashDocument.loadFromJson(restDocument().toJsonString());
-        const target = new RdashDocument("Target");
-        target.import(loaded);
+    it("imports a loaded REST, web service or Amazon S3 visualization without adding data sources", () => {
+        const cases: [RdashDocument, string][] = [[restDocument(), "REST"], [webServiceDocument(), "WEBSERVICE"], [amazonS3Document(), "AMAZON_S3"]];
+        for (const [document, provider] of cases) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const target = new RdashDocument("Target");
+            target.import(loaded);
 
-        const saved: any = target.toJson();
-        expect(saved.DataSources.map((dataSource: any) => dataSource.Provider).sort()).toEqual(["JSON", "REST"]);
-        expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
+            const saved: any = target.toJson();
+            expect(saved.DataSources.map((dataSource: any) => dataSource.Provider).sort()).toEqual(["JSON", provider].sort());
+            expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
+        }
     });
 });
 
@@ -247,6 +281,29 @@ function restDocument(): RdashDocument {
     const rest = new RestDataSource("Sales API");
     rest.id = "rest";
     const item = new RestDataSourceItem("Sales", "https://example.com/sales.json", rest);
+    item.fields = [new TextField("Region"), new NumberField("Total")];
+    const document = new RdashDocument("Sales");
+    document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
+    return document;
+}
+
+function webServiceDocument(): RdashDocument {
+    const web = new WebServiceDataSource("Sales web service");
+    web.id = "web";
+    const item = new WebServiceDataSourceItem("Sales", "https://example.com/sales.json", web);
+    item.fields = [new TextField("Region"), new NumberField("Total")];
+    const document = new RdashDocument("Sales");
+    document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
+    return document;
+}
+
+function amazonS3Document(csv = false): RdashDocument {
+    const s3 = new AmazonS3DataSource("Sales bucket");
+    s3.id = "s3";
+    const item = new AmazonS3DataSourceItem("Sales", s3);
+    item.bucketName = "sales";
+    item.key = csv ? "sales.csv" : "sales.json";
+    if (csv) item.useCsv();
     item.fields = [new TextField("Region"), new NumberField("Total")];
     const document = new RdashDocument("Sales");
     document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));

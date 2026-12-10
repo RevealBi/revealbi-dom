@@ -83,7 +83,9 @@ const dataSourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> 
 
 // Items that the library writes as a wrapper around a resource item, keyed by the resource item's provider.
 const resourceItemTypes: Partial<Record<string, Constructor<DataSourceItem>>> = {
+    [DataSourceProvider.AmazonS3]: AmazonS3DataSourceItem,
     [DataSourceProvider.REST]: RestDataSourceItem,
+    [DataSourceProvider.WebService]: WebServiceDataSourceItem,
 };
 
 /**

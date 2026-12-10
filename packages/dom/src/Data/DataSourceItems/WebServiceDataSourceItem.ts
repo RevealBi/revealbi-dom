@@ -1,5 +1,7 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
+import { registerJsonFactory } from "../../Core/Serialization/JsonConstruction";
 import { DataSource } from "../DataSource";
+import { DataSourceItem } from "../DataSourceItem";
 import { WebServiceDataSource } from "../DataSources";
 import { RestDataSourceItem } from "./RestDataSourceItem";
 
@@ -15,6 +17,9 @@ export class WebServiceDataSourceItem extends RestDataSourceItem {
     constructor(title: string, urlOrDataSource?: string | DataSource, dataSource?: DataSource) {
         super(title, urlOrDataSource as string, dataSource as DataSource);
     }
+
+    // A copy takes its state from the source, not from a new resource item and data source.
+    static { registerJsonFactory(this, () => Object.setPrototypeOf(new DataSourceItem(), WebServiceDataSourceItem.prototype)); }
 
     get url(): string {
         return this.uri;
