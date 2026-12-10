@@ -6,7 +6,7 @@ import { PrimitiveArray } from "./Interfaces/PrimitiveArray";
 import { JsonPropertyOptions } from './Interfaces/JsonPropertyOptions';
 import { UnsupportedVisualization } from '../../Visualizations/UnsupportedVisualization';
 
-/** A method a type can define to read wire keys it doesn't model as properties, such as legacy keys. */
+/** A method a type can define to read wire keys it doesn't model as properties, such as legacy keys, or to adjust what was read. */
 export const readUnmodeledJson = Symbol("readUnmodeledJson");
 
 export class JsonConvert {

@@ -70,4 +70,17 @@ describe("SummarizationSpec", () => {
         expect(saved.Widgets[0].DataSpec.SummarizationSpec).toEqual(summarizationSpec);
         expect(saved).toEqual(JSON.parse(json));
     });
+
+    it("saves a value of an unknown type with the value field's type, as Reveal does", () => {
+        const json = JSON.parse(salesWithSummarizationSpec());
+        json.Widgets[0].DataSpec.SummarizationSpec.Values[0]._type = "SummarizationFutureFieldType";
+
+        const loaded = RdashDocument.loadFromJson(JSON.stringify(json));
+        const spec = (loaded.visualizations[0].dataDefinition as TabularDataDefinition).summarizationSpec!;
+        const saved: any = loaded.toJson();
+
+        expect(spec.values[0]).toBeInstanceOf(NumberDataField);
+        expect(spec.values[0].fieldName).toBe("Revenue");
+        expect(saved.Widgets[0].DataSpec.SummarizationSpec.Values[0]).toEqual(summarizationSpec.Values[0]);
+    });
 });
