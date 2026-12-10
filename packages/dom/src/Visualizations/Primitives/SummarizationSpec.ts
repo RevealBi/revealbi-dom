@@ -1,3 +1,4 @@
+import { dataFieldConverter } from "../../Core/Serialization/Converters/DataFieldConverter";
 import { JsonProperty } from "../../Core/Serialization/Decorators/JsonProperty";
 import { IDimensionDataField } from "../Interfaces/IDimensionDataField";
 import { AdHocExpandedElement } from "./AdHocExpandedElement";
@@ -14,13 +15,13 @@ export class SummarizationSpec
     @JsonProperty("AdHocFields")
     adHocFields?: number;
 
-    @JsonProperty("Rows")
+    @JsonProperty("Rows", { converter: dataFieldConverter })
     rows: IDimensionDataField[] = [];
 
-    @JsonProperty("Columns")
+    @JsonProperty("Columns", { converter: dataFieldConverter })
     columns: IDimensionDataField[] = [];
 
-    @JsonProperty("Values")
+    @JsonProperty("Values", { type: NumberDataField })
     values: NumberDataField[] = [];
 
     @JsonProperty("AdHocExpandedElements", { type: AdHocExpandedElement })
