@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     Alignment,
     DataSourceItem,
+    DateField,
     GridColumnGrouping,
     GridColumnHyperlink,
     GridColumnPinPosition,
@@ -13,9 +14,11 @@ import {
     GridVisualizationSettings,
     JsonConvert,
     NumberField,
+    PivotVisualization,
     PivotVisualizationSettings,
     RdashDocument,
     SortingType,
+    SparklineVisualization,
     SparklineVisualizationSettings,
     TextField,
     UrlLink,
@@ -288,6 +291,32 @@ describe("GridVisualizationSettings HideGrandTotals", () => {
         item.fields = [new TextField("Country"), new NumberField("Freight")];
         const document = new RdashDocument("g");
         document.visualizations = [new GridVisualization("Orders", item).setColumns("Country", "Freight")];
+        const json: any = document.toJson();
+        json.Widgets[0].VisualizationSettings.HideGrandTotals = true;
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        expect(saved.Widgets[0].VisualizationSettings.HideGrandTotals).toBe(true);
+    });
+
+    it("keeps a pivot's HideGrandTotals through load and save", () => {
+        const item = new DataSourceItem("Orders");
+        item.fields = [new TextField("Country"), new NumberField("Freight")];
+        const document = new RdashDocument("p");
+        document.visualizations = [new PivotVisualization("Orders", item).setRows(["Country"]).setValues("Freight")];
+        const json: any = document.toJson();
+        json.Widgets[0].VisualizationSettings.HideGrandTotals = true;
+
+        const saved: any = RdashDocument.loadFromJson(JSON.stringify(json)).toJson();
+
+        expect(saved.Widgets[0].VisualizationSettings.HideGrandTotals).toBe(true);
+    });
+
+    it("keeps a sparkline's HideGrandTotals through load and save", () => {
+        const item = new DataSourceItem("Orders");
+        item.fields = [new TextField("Country"), new DateField("OrderDate"), new NumberField("Freight")];
+        const document = new RdashDocument("s");
+        document.visualizations = [new SparklineVisualization("Orders", item).setCategory("Country").setDate("OrderDate").setValue("Freight")];
         const json: any = document.toJson();
         json.Widgets[0].VisualizationSettings.HideGrandTotals = true;
 
