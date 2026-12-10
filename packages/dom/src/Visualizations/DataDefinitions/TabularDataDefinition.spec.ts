@@ -43,7 +43,7 @@ describe("widget field list sorting", () => {
 });
 
 describe("field IsHidden", () => {
-    it.each(["Fields", "TransposedFields"])("is not kept on %s through load and save, because Reveal ignores it", list => {
+    it.each(["Fields", "TransposedFields"])("is dropped from %s on purpose through load and save", list => {
         const json = documentWithGrid();
         json.Widgets[0].DataSpec[list] = [
             { FieldName: "Country", FieldType: "String", IsCalculated: false, IsHidden: true },
