@@ -1,6 +1,7 @@
 import { Guid } from "../Core/Guid";
 import { dataSpecConverter } from "../Core/Serialization/Converters/DataSpecConverter";
 import { JsonProperty } from "../Core/Serialization/Decorators/JsonProperty";
+import { readUnmodeledJson } from "../Core/Serialization/JsonConvert";
 import { DataSourceItem } from "../Data";
 import { ResourceDataDefinition } from "./DataDefinitions/ResourceDataDefinition";
 import { TabularDataDefinition } from "./DataDefinitions/TabularDataDefinition";
@@ -70,6 +71,12 @@ export abstract class VisualizationBase implements IVisualization {
 
     @JsonProperty("RowSpan")
     rowSpan: number = 20;
+
+    // 10x20 is the size of a new visualization; Reveal loads a missing ColumnSpan or RowSpan as 0.
+    private [readUnmodeledJson](json: Record<string, any>) {
+        if (!json.hasOwnProperty("ColumnSpan")) this.columnSpan = 0;
+        if (!json.hasOwnProperty("RowSpan")) this.rowSpan = 0;
+    }
 
     private _chartType: ChartType = ChartType.Unknown;
     public get chartType(): ChartType {
