@@ -278,6 +278,22 @@ describe("loading data sources and items", () => {
         }
     });
 
+    it("keeps changing the loaded resource data source of a REST or web service item whose data source is set to the same one", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const item = itemOf(loaded, 0) as RestDataSourceItem;
+            const resource = item.resourceItemDataSource!;
+
+            item.dataSource = resource;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+
+            expect(item.resourceItemDataSource).toBe(resource);
+            const saved: any = loaded.toJson();
+            const savedResource = saved.DataSources.find((dataSource: any) => dataSource.Id === resource.id);
+            expect(savedResource.Properties["Headers"]).toEqual(["authorization=Bearer token"]);
+        }
+    });
+
     it("keeps a loaded REST data source that other visualizations and filters use when one item's data source is replaced", () => {
         const document = restDocument();
         const item = itemOf(document, 0);

@@ -107,8 +107,10 @@ export class RestDataSourceItem extends DataSourceItem {
         if (!this.resourceItemDataSource) return;
 
         // A loaded item's resource data source is the document's own, which other visualizations and filters can use,
-        // so the item changes a copy of it.
-        const resource = CloneUtility.clone(this.resourceItemDataSource);
+        // so switching to another data source changes a copy of it. Keeping the same one changes it in place.
+        const resource = this.resourceItemDataSource.id === dataSource.id
+            ? this.resourceItemDataSource
+            : CloneUtility.clone(this.resourceItemDataSource);
         resource.id = dataSource.id;
         resource.title = dataSource.title ?? this.resourceItem?.title;
         resource.subtitle = dataSource.subtitle ?? this.resourceItem?.subtitle;
