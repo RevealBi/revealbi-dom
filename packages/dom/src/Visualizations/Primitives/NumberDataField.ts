@@ -1,5 +1,6 @@
 import { SchemaTypeNames } from "../../Core/Constants/SchemaTypeNames";
 import { JsonProperty } from "../../Core/Serialization/Decorators/JsonProperty";
+import { readUnmodeledJson } from "../../Core/Serialization/JsonConvert";
 import { NumberFilter } from "../../Filters/NumberFilter";
 import { AggregationType } from "../Enums/AggregationType";
 import { SortingType } from "../Enums/SortingType";
@@ -66,4 +67,9 @@ export class NumberDataField extends DataField {
      */
     @JsonProperty("Filter", { type: NumberFilter })
     filter?: NumberFilter;
+
+    // Reveal reads a measure's field, and a SummarizationSpec value, as a value field whatever its _type, and saves it with the value field's type.
+    private [readUnmodeledJson]() {
+        this.schemaTypeName = SchemaTypeNames.SummarizationValueFieldType;
+    }
 }

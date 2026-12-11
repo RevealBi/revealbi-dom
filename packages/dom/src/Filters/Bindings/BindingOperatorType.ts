@@ -1,5 +1,5 @@
 export enum BindingOperatorType {
-    Equals,
-    Contains,
-    Between
+    Equals = "Equals",
+    Contains = "Contains",
+    Between = "Between"
 }

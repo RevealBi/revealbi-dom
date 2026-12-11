@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BarChartVisualization, JsonConvert, RdashDocument } from "../../../index";
+import { BarChartVisualization, JsonConvert, NumberDataField, RdashDocument } from "../../../index";
 import { JsonProperty } from "../Decorators/JsonProperty";
 import { dataFieldConverter } from "./DataFieldConverter";
 
-const dashboard = (rows: object[]) => ({
+const dashboard = (rows: object[], valueType = "SummarizationValueFieldType") => ({
     Title: "Sales", FormatVersion: 9, ThemeName: "rvDashboardMountainTheme",
     DataSources: [{ _type: "DataSourceType", Id: "sql", Provider: "SQLSERVER", Description: "SQL", Properties: {} }],
     Widgets: [{
@@ -17,7 +17,7 @@ const dashboard = (rows: object[]) => ({
         VisualizationDataSpec: {
             _type: "CategoryVisualizationDataSpecType",
             Rows: rows,
-            Values: [{ _type: "MeasureColumnSpecType", SummarizationField: { _type: "SummarizationValueFieldType", FieldName: "Sales", AggregationType: "Sum" } }],
+            Values: [{ _type: "MeasureColumnSpecType", SummarizationField: { _type: valueType, FieldName: "Sales", AggregationType: "Sum" } }],
         },
     }],
 });
@@ -42,6 +42,16 @@ describe("summarization field of an unknown type", () => {
         const saved: any = document.toJson();
         expect(saved.Widgets[0].VisualizationDataSpec.Rows[0]).toEqual({ _type: "DimensionColumnSpecType" });
         expect(saved.Widgets[0].VisualizationDataSpec.Rows[1].SummarizationField).toMatchObject({ FieldName: "Region" });
+    });
+
+    it("loads a measure's field of an unknown type as a value field and saves it with the value field's type, as Reveal does", () => {
+        const document = RdashDocument.loadFromJson(JSON.stringify(dashboard([regionRow], "SummarizationFutureFieldType")));
+
+        const chart = document.visualizations[0] as BarChartVisualization;
+        expect(chart.values[0].dataField).toBeInstanceOf(NumberDataField);
+        expect(chart.values[0].dataField?.fieldName).toBe("Sales");
+        const saved: any = document.toJson();
+        expect(saved.Widgets[0].VisualizationDataSpec.Values[0].SummarizationField._type).toBe("SummarizationValueFieldType");
     });
 
     it("leaves an array item of an unknown type out", () => {
