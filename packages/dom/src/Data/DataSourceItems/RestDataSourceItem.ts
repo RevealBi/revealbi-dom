@@ -1,5 +1,6 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
 import { registerJsonFactory } from "../../Core/Serialization/JsonConstruction";
+import { CloneUtility } from "../../Core/Utilities/CloneUtility";
 import { DataType } from "../../Enums";
 import { IField } from "../../Visualizations";
 import { DataSource } from "../DataSource";
@@ -105,11 +106,17 @@ export class RestDataSourceItem extends DataSourceItem {
     protected updateResourceItemDataSource(dataSource: DataSource): void {
         if (!this.resourceItemDataSource) return;
 
-        this.resourceItemDataSource.id = dataSource.id;
-        this.resourceItemDataSource.title = dataSource.title ?? this.resourceItem?.title;
-        this.resourceItemDataSource.subtitle = dataSource.subtitle ?? this.resourceItem?.subtitle;
-        this.resourceItemDataSource.copySettingsFrom(dataSource);
-        if (this.resourceItem) this.resourceItem.dataSourceId = this.resourceItemDataSource.id;
+        // A loaded item's resource data source is the document's own, which other visualizations and filters can use,
+        // so switching to another data source changes a copy of it. Keeping the same one changes it in place.
+        const resource = this.resourceItemDataSource.id === dataSource.id
+            ? this.resourceItemDataSource
+            : CloneUtility.clone(this.resourceItemDataSource);
+        resource.id = dataSource.id;
+        resource.title = dataSource.title ?? this.resourceItem?.title;
+        resource.subtitle = dataSource.subtitle ?? this.resourceItem?.subtitle;
+        resource.copySettingsFrom(dataSource);
+        this.resourceItemDataSource = resource;
+        if (this.resourceItem) this.resourceItem.dataSource = resource;
     }
 
     private clearJsonConfig(): void {

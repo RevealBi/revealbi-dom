@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-    BarChartVisualization, ColumnChartVisualization, DataSource, DataSourceItem, DateField, GoogleDriveDataSource, GoogleDriveDataSourceItem, GoogleSheetsDataSource,
-    GoogleSheetsDataSourceItem, GridVisualization, HttpAnalysisServicesDataSource, LocalFileDataSource, LocalFileDataSourceItem, MicrosoftOneDriveDataSource,
-    MicrosoftOneDriveDataSourceItem, MicrosoftSqlServerDataSource, MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter
+    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DashboardDataFilter, DataSource, DataSourceItem,
+    DateField, GoogleDriveDataSource, GoogleDriveDataSourceItem, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType,
+    HttpAnalysisServicesDataSource, LocalFileDataSource, LocalFileDataSourceItem, MicrosoftOneDriveDataSource, MicrosoftOneDriveDataSourceItem,
+    MicrosoftSqlServerDataSource, MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType,
+    TextField, TextFilter, WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
 
 const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
@@ -214,6 +216,135 @@ describe("loading data sources and items", () => {
         expect(fieldNames(item)).toEqual(["Region", "Total"]);
     });
 
+    it("creates a web service item from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(webServiceDocument().toJsonString());
+        const item = itemOf(loaded, 0) as WebServiceDataSourceItem;
+
+        expect(item).toBeInstanceOf(WebServiceDataSourceItem);
+        expect(item.url).toBe("https://example.com/sales.json");
+        expect(loaded.dataSources.find(dataSource => dataSource.id === "web")).toBeInstanceOf(WebServiceDataSource);
+        expect(fieldNames(item)).toEqual(["Region", "Total"]);
+    });
+
+    it("creates an Amazon S3 item from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document().toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        expect(item).toBeInstanceOf(AmazonS3DataSourceItem);
+        expect(item.bucketName).toBe("sales");
+        expect(item.key).toBe("sales.json");
+        expect(loaded.dataSources.find(dataSource => dataSource.id === "s3")).toBeInstanceOf(AmazonS3DataSource);
+        expect(fieldNames(item)).toEqual(["Region", "Total"]);
+    });
+
+    it("creates an Amazon S3 item that reads a CSV file from its resource item's provider", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document(true).toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        expect(loaded.dataSources.find(dataSource => dataSource.id === item.dataSourceId)).toBeInstanceOf(CsvDataSource);
+        expect(item).toBeInstanceOf(AmazonS3DataSourceItem);
+        expect(item.key).toBe("sales.csv");
+    });
+
+    it("rebuilds the column config of a loaded Amazon S3 JSON item when its fields change", () => {
+        const loaded = RdashDocument.loadFromJson(amazonS3Document().toJsonString());
+        const item = itemOf(loaded, 0) as AmazonS3DataSourceItem;
+
+        item.fields = [new TextField("Country")];
+
+        expect(item.dataSource).toBe(loaded.dataSources.find(dataSource => dataSource.id === item.dataSourceId));
+        expect(item.parameters["config"].columnsConfig.map((column: any) => column.key)).toEqual(["Country"]);
+    });
+
+    it("updates the loaded resource data source of a REST or web service item, without adding data sources", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const item = itemOf(loaded, 0) as RestDataSourceItem;
+            const resource = loaded.dataSources.find(dataSource => dataSource.id === item.resourceItem!.dataSourceId)!;
+
+            item.isAnonymous = true;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+            item.uri = "https://example.com/other.json";
+            item.useCsv();
+
+            expect(item.resourceItemDataSource).toBe(resource);
+            expect(resource.properties["_rpUseAnonymousAuthentication"]).toBe(true);
+            expect(resource.properties["Headers"]).toEqual(["authorization=Bearer token"]);
+            expect(resource.properties["Url"]).toBe("https://example.com/other.json");
+            expect(resource.properties["Result-Type"]).toBe(".csv");
+
+            // The loaded data sources, and the CSV one useCsv reads the data with: no other resource data source.
+            const loadedIds = loaded.dataSources.map(dataSource => dataSource.id);
+            const saved: any = loaded.toJson();
+            expect(saved.DataSources.map((dataSource: any) => dataSource.Id).sort()).toEqual([...loadedIds, item.dataSourceId].sort());
+        }
+    });
+
+    it("keeps changing the loaded resource data source of a REST or web service item whose data source is set to the same one", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const item = itemOf(loaded, 0) as RestDataSourceItem;
+            const resource = item.resourceItemDataSource!;
+
+            item.dataSource = resource;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+
+            expect(item.resourceItemDataSource).toBe(resource);
+            const saved: any = loaded.toJson();
+            const savedResource = saved.DataSources.find((dataSource: any) => dataSource.Id === resource.id);
+            expect(savedResource.Properties["Headers"]).toEqual(["authorization=Bearer token"]);
+        }
+    });
+
+    it("keeps a loaded REST data source that other visualizations and filters use when one item's data source is replaced", () => {
+        const document = restDocument();
+        const item = itemOf(document, 0);
+        document.visualizations.push(new GridVisualization("Second grid", item).setColumns("Region"));
+        document.filters.push(new DashboardDataFilter("Region", item));
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+
+        const other = new RestDataSource("Other API");
+        other.id = "rest-b";
+        (itemOf(loaded, 0) as RestDataSourceItem).dataSource = other;
+
+        const saved: any = loaded.toJson();
+        const ids = saved.DataSources.map((dataSource: any) => dataSource.Id);
+        expect(ids).toEqual(expect.arrayContaining(["rest", "rest-b"]));
+        expect(saved.Widgets[0].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest-b");
+        expect(saved.Widgets[1].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest");
+        expect(saved.GlobalFilters[0].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest");
+        expect(saved.DataSources.find((dataSource: any) => dataSource.Id === "rest").Description).toBe("Sales API");
+    });
+
+    it("saves changes made to an imported REST or web service item", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const target = new RdashDocument("Target");
+            target.import(RdashDocument.loadFromJson(document.toJsonString()));
+            const item = itemOf(target, 0) as RestDataSourceItem;
+
+            item.isAnonymous = true;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+
+            const saved: any = RdashDocument.loadFromJson(target.toJsonString()).toJson();
+            const resource = saved.DataSources.find((dataSource: any) => dataSource.Id === item.resourceItem!.dataSourceId);
+            expect(saved.DataSources).toHaveLength(2);
+            expect(resource.Properties["_rpUseAnonymousAuthentication"]).toBe(true);
+            expect(resource.Properties["Headers"]).toEqual(["authorization=Bearer token"]);
+        }
+    });
+
+    it("rebuilds the column config of an imported Amazon S3 JSON item from the target document's data source", () => {
+        const target = new RdashDocument("Target");
+        target.import(RdashDocument.loadFromJson(amazonS3Document().toJsonString()));
+        const item = itemOf(target, 0) as AmazonS3DataSourceItem;
+
+        item.fields = [new TextField("Country")];
+
+        expect(item.dataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.dataSourceId));
+        expect(item.resourceItemDataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.resourceItem!.dataSourceId));
+        expect(item.parameters["config"].columnsConfig.map((column: any) => column.key)).toEqual(["Country"]);
+    });
+
     it("creates the local file and cloud storage data sources of file items, and saves them as they were read", () => {
         const document = new RdashDocument("Files");
         const items = [
@@ -237,20 +368,23 @@ describe("loading data sources and items", () => {
     });
 
     it("saves a loaded dashboard as it was read", () => {
-        for (const document of [sqlDocument(), restDocument(), joinedDocument()]) {
+        for (const document of [sqlDocument(), restDocument(), webServiceDocument(), amazonS3Document(), amazonS3Document(true), joinedDocument()]) {
             const json = document.toJsonString();
             expect(RdashDocument.loadFromJson(json).toJsonString()).toBe(json);
         }
     });
 
-    it("imports a loaded REST visualization without adding data sources", () => {
-        const loaded = RdashDocument.loadFromJson(restDocument().toJsonString());
-        const target = new RdashDocument("Target");
-        target.import(loaded);
+    it("imports a loaded REST, web service or Amazon S3 visualization without adding data sources", () => {
+        const cases: [RdashDocument, string][] = [[restDocument(), "REST"], [webServiceDocument(), "WEBSERVICE"], [amazonS3Document(), "AMAZON_S3"]];
+        for (const [document, provider] of cases) {
+            const loaded = RdashDocument.loadFromJson(document.toJsonString());
+            const target = new RdashDocument("Target");
+            target.import(loaded);
 
-        const saved: any = target.toJson();
-        expect(saved.DataSources.map((dataSource: any) => dataSource.Provider).sort()).toEqual(["JSON", "REST"]);
-        expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
+            const saved: any = target.toJson();
+            expect(saved.DataSources.map((dataSource: any) => dataSource.Provider).sort()).toEqual(["JSON", provider].sort());
+            expect(saved.Widgets[0].DataSpec.DataSourceItem).toEqual((loaded.toJson() as any).Widgets[0].DataSpec.DataSourceItem);
+        }
     });
 });
 
@@ -270,6 +404,29 @@ function restDocument(): RdashDocument {
     const rest = new RestDataSource("Sales API");
     rest.id = "rest";
     const item = new RestDataSourceItem("Sales", "https://example.com/sales.json", rest);
+    item.fields = [new TextField("Region"), new NumberField("Total")];
+    const document = new RdashDocument("Sales");
+    document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
+    return document;
+}
+
+function webServiceDocument(): RdashDocument {
+    const web = new WebServiceDataSource("Sales web service");
+    web.id = "web";
+    const item = new WebServiceDataSourceItem("Sales", "https://example.com/sales.json", web);
+    item.fields = [new TextField("Region"), new NumberField("Total")];
+    const document = new RdashDocument("Sales");
+    document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
+    return document;
+}
+
+function amazonS3Document(csv = false): RdashDocument {
+    const s3 = new AmazonS3DataSource("Sales bucket");
+    s3.id = "s3";
+    const item = new AmazonS3DataSourceItem("Sales", s3);
+    item.bucketName = "sales";
+    item.key = csv ? "sales.csv" : "sales.json";
+    if (csv) item.useCsv();
     item.fields = [new TextField("Region"), new NumberField("Total")];
     const document = new RdashDocument("Sales");
     document.visualizations.push(new GridVisualization("Grid", item).setColumns("Region", "Total"));
