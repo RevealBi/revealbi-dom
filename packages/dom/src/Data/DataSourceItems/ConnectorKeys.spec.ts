@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
     AmazonAthenaDataSource, AmazonAthenaDataSourceItem, AmazonS3DataSource, AmazonS3DataSourceItem, DataSource, DataSourceItem,
-    GoogleBigQueryDataSource, GoogleBigQueryDataSourceItem, GoogleSheetsDataSourceItem, GridVisualization, JsonConvert, MongoDbDataSourceItem,
+    GoogleBigQueryDataSource, GoogleBigQueryDataSourceItem, GoogleDriveDataSource, GoogleDriveDataSourceItem, GoogleSheetsDataSourceItem,
+    GridVisualization, JsonConvert, LocalFileDataSourceItem, MicrosoftOneDriveDataSource, MicrosoftOneDriveDataSourceItem, MongoDbDataSourceItem,
     NumberField, ODataDataSource, RdashDocument, WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
 
@@ -166,6 +167,101 @@ describe("connector keys and structure Reveal reads", () => {
         expect(saved.dataSource.Provider).toBe("EXCELLOCALFILEPROVIDER");
         expect(saved.item.Properties).toEqual({ Sheet: "Sheet1" });
         expect(saved.resourceDataSource.Provider).toBe("AMAZON_S3");
+    });
+
+    it("writes a local file item as a file item wrapping a LOCALFILE resource item with the file's local URI", () => {
+        const saved = save(new LocalFileDataSourceItem("HR", "Samples/HR.xlsx"));
+        expect(saved.dataSource.Id).toBe("__EXCEL");
+        expect(saved.dataSource.Provider).toBe("EXCELLOCALFILEPROVIDER");
+        expect(saved.item.Parameters).toEqual({});
+        expect(saved.resourceItem.Id).toBe(saved.item.Id);
+        expect(saved.resourceItem.DataSourceId).toBe("__LOCAL");
+        expect(saved.resourceItem.HasTabularData).toBe(false);
+        expect(saved.resourceItem.HasAsset).toBe(true);
+        expect(saved.resourceItem.Properties).toEqual({ URI: "local:/Samples/HR.xlsx" });
+        expect(saved.resourceDataSource.Provider).toBe("LOCALFILE");
+    });
+
+    it.each([
+        ["Orders.xlsx", "EXCELLOCALFILEPROVIDER"],
+        ["Orders.XLS", "EXCELLOCALFILEPROVIDER"],
+        ["Orders.csv", "CSVLOCALFILEPROVIDER"],
+        ["Orders.json", "JSON"],
+        ["Orders", "JSON"],
+    ])("reads the local file %s with the provider %s its extension implies", (path, provider) => {
+        expect(save(new LocalFileDataSourceItem("Orders", path)).dataSource.Provider).toBe(provider);
+    });
+
+    it.each([
+        ["Orders.csv", "local:/Orders.csv"],
+        ["/Orders.csv", "local:/Orders.csv"],
+        ["local:/Orders.csv", "local:/Orders.csv"],
+    ])("writes the local file path %s as %s", (path, uri) => {
+        const item = new LocalFileDataSourceItem("Orders", path);
+        expect(item.path).toBe(uri);
+        expect(save(item).resourceItem.Properties).toEqual({ URI: uri });
+    });
+
+    it("switches a local file item between Excel, CSV and JSON", () => {
+        const item = new LocalFileDataSourceItem("Orders", "Orders.xlsx");
+        item.useExcel("Sheet1");
+        item.useCsv();
+        const csv = save(item);
+        expect(csv.dataSource.Provider).toBe("CSVLOCALFILEPROVIDER");
+        expect(csv.item.Properties).toEqual({});
+
+        item.useJson();
+        const json = save(item);
+        expect(json.dataSource.Provider).toBe("JSON");
+        expect(json.item.Parameters.config.columnsConfig).toEqual([{ key: "Amount", type: 1 }]);
+
+        item.useExcel("Sheet1");
+        const excel = save(item);
+        expect(excel.dataSource.Provider).toBe("EXCELLOCALFILEPROVIDER");
+        expect(excel.item.Properties).toEqual({ Sheet: "Sheet1" });
+        expect(excel.item.Parameters.config).toBeUndefined();
+    });
+
+    it.each([
+        ["Google Drive", () => new GoogleDriveDataSource("Drive"), GoogleDriveDataSourceItem, "GOOGLEDRIVEPROVIDER"],
+        ["OneDrive", () => new MicrosoftOneDriveDataSource("OneDrive"), MicrosoftOneDriveDataSourceItem, "ONEDRIVEPROVIDER"],
+    ] as const)("writes a %s item as a file item wrapping a resource item with the file's id", (_, dataSource, ItemType, provider) => {
+        const drive = dataSource();
+        const item = new ItemType("Orders", "file-id", drive);
+
+        const json = save(item);
+        expect(json.dataSource.Provider).toBe("JSON");
+        expect(json.item.Parameters.config.columnsConfig).toEqual([{ key: "Amount", type: 1 }]);
+        expect(json.resourceItem.Properties).toEqual({ Identifier: "file-id" });
+        expect(json.resourceItem.HasAsset).toBe(true);
+        expect(json.resourceDataSource.Id).toBe(drive.id);
+        expect(json.resourceDataSource.Provider).toBe(provider);
+        expect(item.identifier).toBe("file-id");
+
+        item.useExcel("Sheet1");
+        const excel = save(item);
+        expect(excel.dataSource.Provider).toBe("EXCELLOCALFILEPROVIDER");
+        expect(excel.item.Properties).toEqual({ Sheet: "Sheet1" });
+
+        item.useCsv();
+        expect(save(item).dataSource.Provider).toBe("CSVLOCALFILEPROVIDER");
+    });
+
+    it.each([
+        ["Google Drive", GoogleDriveDataSourceItem, "GOOGLEDRIVEPROVIDER"],
+        ["OneDrive", MicrosoftOneDriveDataSourceItem, "ONEDRIVEPROVIDER"],
+    ] as const)("creates the %s data source of an item built without one, and keeps the wrapper when one is assigned", (_, ItemType, provider) => {
+        const item = new ItemType("Orders", "file-id");
+        const created = save(item).resourceDataSource;
+        expect(created.Provider).toBe(provider);
+        expect(created.Description).toBe("Orders");
+
+        const assigned = new DataSource("Drive");
+        item.dataSource = assigned;
+        const saved = save(item);
+        expect(saved.dataSource.Provider).toBe("JSON");
+        expect(saved.resourceItem.DataSourceId).toBe(assigned.id);
+        expect(saved.resourceDataSource.Provider).toBe(provider);
     });
 
     it("reads the keys older versions wrote, and replaces them when set", () => {

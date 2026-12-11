@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DashboardDataFilter, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
-    MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter,
-    WebServiceDataSource, WebServiceDataSourceItem
+    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DashboardDataFilter, DataSource, DataSourceItem,
+    DateField, GoogleDriveDataSource, GoogleDriveDataSourceItem, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType,
+    HttpAnalysisServicesDataSource, LocalFileDataSource, LocalFileDataSourceItem, MicrosoftOneDriveDataSource, MicrosoftOneDriveDataSourceItem,
+    MicrosoftSqlServerDataSource, MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType,
+    TextField, TextFilter, WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
 
 const itemOf = (document: RdashDocument, index: number): DataSourceItem => document.visualizations[index].dataDefinition.dataSourceItem!;
@@ -200,7 +202,7 @@ describe("loading data sources and items", () => {
 
         expect(itemOf(loaded, 0)).toBeInstanceOf(GoogleSheetsDataSourceItem);
         expect(loaded.dataSources[0]).toBeInstanceOf(GoogleSheetsDataSource);
-        expect(Object.getPrototypeOf(loaded.dataSources[1])).toBe(DataSource.prototype);
+        expect(loaded.dataSources[1]).toBeInstanceOf(GoogleDriveDataSource);
     });
 
     it("creates a REST item from its resource item's provider", () => {
@@ -341,6 +343,28 @@ describe("loading data sources and items", () => {
         expect(item.dataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.dataSourceId));
         expect(item.resourceItemDataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.resourceItem!.dataSourceId));
         expect(item.parameters["config"].columnsConfig.map((column: any) => column.key)).toEqual(["Country"]);
+    });
+
+    it("creates the local file and cloud storage data sources of file items, and saves them as they were read", () => {
+        const document = new RdashDocument("Files");
+        const items = [
+            new LocalFileDataSourceItem("HR", "Samples/HR.xlsx"),
+            new GoogleDriveDataSourceItem("Orders", "drive-file"),
+            new MicrosoftOneDriveDataSourceItem("Sales", "onedrive-file"),
+        ];
+        for (const item of items) {
+            item.fields = [new NumberField("Total")];
+            document.visualizations.push(new GridVisualization(item.title!, item).setColumns("Total"));
+        }
+        const json = document.toJsonString();
+        const loaded = RdashDocument.loadFromJson(json);
+
+        const resourceDataSource = (index: number) =>
+            loaded.dataSources.find(dataSource => dataSource.id === itemOf(loaded, index).resourceItem!.dataSourceId);
+        expect(resourceDataSource(0)).toBeInstanceOf(LocalFileDataSource);
+        expect(resourceDataSource(1)).toBeInstanceOf(GoogleDriveDataSource);
+        expect(resourceDataSource(2)).toBeInstanceOf(MicrosoftOneDriveDataSource);
+        expect(loaded.toJsonString()).toBe(json);
     });
 
     it("saves a loaded dashboard as it was read", () => {

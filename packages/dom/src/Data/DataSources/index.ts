@@ -4,6 +4,7 @@ export { GoogleBigQueryDataSource } from './GoogleBigQueryDataSource';
 export { AmazonS3DataSource } from './AmazonS3DataSource';
 export { CsvDataSource } from './CsvDataSource';
 export { ExcelDataSource } from './ExcelDataSource';
+export { GoogleDriveDataSource } from './GoogleDriveDataSource';
 export { GoogleSheetsDataSource } from './GoogleSheetsDataSource';
 export { HttpAnalysisServicesDataSource } from './HttpAnalysisServicesDataSource';
 export { JsonDataSource } from './JsonDataSource';
@@ -12,6 +13,7 @@ export { MicrosoftAnalysisServicesDataSource } from './MicrosoftAnalysisServices
 export { MicrosoftAzureAnalysisServicesDataSource } from './MicrosoftAzureAnalysisServicesDataSource';
 export { MicrosoftAzureSqlServerDataSource } from './MicrosoftAzureSqlServerDataSource';
 export { MicrosoftAzureSynapseAnalyticsDataSource } from './MicrosoftAzureSynapseAnalyticsDataSource';
+export { MicrosoftOneDriveDataSource } from './MicrosoftOneDriveDataSource';
 export { MicrosoftSqlServerDataSource } from './MicrosoftSqlServerDataSource';
 export { MySqlDataSource } from './MySQLDataSource';
 export { ODataDataSource } from './ODataDataSource';
