@@ -3,9 +3,9 @@ import { DataSource } from "../../Data/DataSource";
 import { DataSourceItem, JoinTable } from "../../Data/DataSourceItem";
 import {
     AmazonAthenaDataSource, AmazonRedshiftDataSource, AmazonS3DataSource, AzureCosmosDbDataSource, ClickHouseDataSource, CsvDataSource,
-    CubeDataSource, DuckDbDataSource, ExcelDataSource, GoogleBigQueryDataSource,
+    CubeDataSource, DuckDbDataSource, ExcelDataSource, GoogleBigQueryDataSource, GoogleDriveDataSource,
     GoogleSheetsDataSource, HttpAnalysisServicesDataSource, JsonDataSource, LocalFileDataSource, MariaDbDataSource, MicrosoftAnalysisServicesDataSource,
-    MicrosoftAzureAnalysisServicesDataSource, MicrosoftAzureSqlServerDataSource, MicrosoftAzureSynapseAnalyticsDataSource,
+    MicrosoftAzureAnalysisServicesDataSource, MicrosoftAzureSqlServerDataSource, MicrosoftAzureSynapseAnalyticsDataSource, MicrosoftOneDriveDataSource,
     MicrosoftSqlServerDataSource, MongoDbDataSource, MySqlDataSource, ODataDataSource, OracleDataSource, PostgreSqlDataSource,
     RestDataSource, SnowflakeDataSource, SqliteDataSource, WebServiceDataSource
 } from "../../Data/DataSources";
@@ -34,6 +34,7 @@ const dataSourceTypes: Partial<Record<string, Constructor<DataSource>>> = {
     [DataSourceProvider.Cube]: CubeDataSource,
     [DataSourceProvider.DuckDB]: DuckDbDataSource,
     [DataSourceProvider.GoogleBigQuery]: GoogleBigQueryDataSource,
+    [DataSourceProvider.GoogleDrive]: GoogleDriveDataSource,
     [DataSourceProvider.GoogleSheets]: GoogleSheetsDataSource,
     [DataSourceProvider.JSON]: JsonDataSource,
     [DataSourceProvider.LocalFile]: LocalFileDataSource,
@@ -43,6 +44,7 @@ const dataSourceTypes: Partial<Record<string, Constructor<DataSource>>> = {
     [DataSourceProvider.MicrosoftAzureSqlServer]: MicrosoftAzureSqlServerDataSource,
     [DataSourceProvider.MicrosoftAzureSynapseAnalytics]: MicrosoftAzureSynapseAnalyticsDataSource,
     [DataSourceProvider.MicrosoftExcel]: ExcelDataSource,
+    [DataSourceProvider.MicrosoftOneDrive]: MicrosoftOneDriveDataSource,
     [DataSourceProvider.MicrosoftSqlServer]: MicrosoftSqlServerDataSource,
     [DataSourceProvider.MongoDB]: MongoDbDataSource,
     [DataSourceProvider.MySQL]: MySqlDataSource,
