@@ -1,7 +1,7 @@
 import { DataSourceProvider } from "../../Core/Constants/DataSourceProvider";
-import { HostDataSource } from "../HostDataSource";
+import { ProcessDataSource } from "../ProcessDataSource";
 
-export class OracleDataSource extends HostDataSource {
+export class OracleDataSource extends ProcessDataSource {
     constructor()
     constructor(title: string)
     constructor(title: string, subtitle: string)
