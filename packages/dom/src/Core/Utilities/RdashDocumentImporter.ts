@@ -5,6 +5,7 @@ import { RdashDocument } from "../../RdashDocument";
 import { IVisualization } from "../../Visualizations";
 import { UnsupportedVisualization } from "../../Visualizations/UnsupportedVisualization";
 import { Guid } from "../Guid";
+import { LoadedDataSourceTypes } from "../Serialization/LoadedDataSourceTypes";
 import { CloneUtility } from "./CloneUtility";
 
 export class RdashDocumentImporter {
@@ -62,6 +63,8 @@ export class RdashDocumentImporter {
                 }
             }
         }
+
+        LoadedDataSourceTypes.bindImportedItem(dataSourceItem, targetDocument);
     }
 
     private static findAndCloneDataSource(targetDocument: RdashDocument, sourceDocument: RdashDocument, dataSourceId: string | undefined): DataSource | undefined {

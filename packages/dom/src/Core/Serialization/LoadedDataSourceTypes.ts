@@ -132,11 +132,24 @@ export class LoadedDataSourceTypes {
         }
     }
 
+    /**
+     * Binds an imported wrapper item (REST, web service or Amazon S3) to the target document's data sources, which the
+     * import copied apart from the item, so changes made to the item after the import are saved.
+     */
+    static bindImportedItem(item: DataSourceItem, document: RdashDocument): void {
+        if (!Object.values(resourceItemTypes).some(type => type && item instanceof type)) return;
+
+        const dataSources = new Map(document.dataSources.filter(dataSource => !!dataSource).map(dataSource => [dataSource.id, dataSource]));
+        this.bindWrapperDataSources(item, dataSources);
+    }
+
     // A wrapper item reads and updates its data source (what reads the data) and its resource data source (headers, URL,
-    // authentication), as one the library creates does, so they are bound to the document's own data sources.
+    // authentication), as one the library creates does, so they are bound to the document's own data sources. A data
+    // source the document doesn't have is left as it is.
     private static bindWrapperDataSources(item: DataSourceItem, dataSources: Map<string, DataSource>): void {
+        const backing = item as unknown as { _dataSource: DataSource | null };
         // Assigned to the backing field, because the setter of some items sets the resource data source instead.
-        (item as unknown as { _dataSource: DataSource | null })._dataSource = dataSources.get(item.dataSourceId ?? "") ?? null;
+        backing._dataSource = dataSources.get(item.dataSourceId ?? "") ?? backing._dataSource;
 
         const resource = dataSources.get(item.resourceItem?.dataSourceId ?? "");
         if (resource && item.resourceItem) {

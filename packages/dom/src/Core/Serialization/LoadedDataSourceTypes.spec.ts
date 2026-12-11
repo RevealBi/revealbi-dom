@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
+    AmazonS3DataSource, AmazonS3DataSourceItem, BarChartVisualization, ColumnChartVisualization, CsvDataSource, DashboardDataFilter, DataSource, DataSourceItem, DateField, GoogleSheetsDataSource, GoogleSheetsDataSourceItem, GridVisualization, HeaderType, HttpAnalysisServicesDataSource, MicrosoftSqlServerDataSource,
     MicrosoftSqlServerDataSourceItem, NumberField, RdashDocument, RestDataSource, RestDataSourceItem, StringRuleType, TextField, TextFilter,
     WebServiceDataSource, WebServiceDataSourceItem
 } from "../../index";
@@ -276,6 +276,55 @@ describe("loading data sources and items", () => {
             const saved: any = loaded.toJson();
             expect(saved.DataSources.map((dataSource: any) => dataSource.Id).sort()).toEqual([...loadedIds, item.dataSourceId].sort());
         }
+    });
+
+    it("keeps a loaded REST data source that other visualizations and filters use when one item's data source is replaced", () => {
+        const document = restDocument();
+        const item = itemOf(document, 0);
+        document.visualizations.push(new GridVisualization("Second grid", item).setColumns("Region"));
+        document.filters.push(new DashboardDataFilter("Region", item));
+        const loaded = RdashDocument.loadFromJson(document.toJsonString());
+
+        const other = new RestDataSource("Other API");
+        other.id = "rest-b";
+        (itemOf(loaded, 0) as RestDataSourceItem).dataSource = other;
+
+        const saved: any = loaded.toJson();
+        const ids = saved.DataSources.map((dataSource: any) => dataSource.Id);
+        expect(ids).toEqual(expect.arrayContaining(["rest", "rest-b"]));
+        expect(saved.Widgets[0].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest-b");
+        expect(saved.Widgets[1].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest");
+        expect(saved.GlobalFilters[0].DataSpec.DataSourceItem.ResourceItem.DataSourceId).toBe("rest");
+        expect(saved.DataSources.find((dataSource: any) => dataSource.Id === "rest").Description).toBe("Sales API");
+    });
+
+    it("saves changes made to an imported REST or web service item", () => {
+        for (const document of [restDocument(), webServiceDocument()]) {
+            const target = new RdashDocument("Target");
+            target.import(RdashDocument.loadFromJson(document.toJsonString()));
+            const item = itemOf(target, 0) as RestDataSourceItem;
+
+            item.isAnonymous = true;
+            item.addHeader(HeaderType.Authorization, "Bearer token");
+
+            const saved: any = RdashDocument.loadFromJson(target.toJsonString()).toJson();
+            const resource = saved.DataSources.find((dataSource: any) => dataSource.Id === item.resourceItem!.dataSourceId);
+            expect(saved.DataSources).toHaveLength(2);
+            expect(resource.Properties["_rpUseAnonymousAuthentication"]).toBe(true);
+            expect(resource.Properties["Headers"]).toEqual(["authorization=Bearer token"]);
+        }
+    });
+
+    it("rebuilds the column config of an imported Amazon S3 JSON item from the target document's data source", () => {
+        const target = new RdashDocument("Target");
+        target.import(RdashDocument.loadFromJson(amazonS3Document().toJsonString()));
+        const item = itemOf(target, 0) as AmazonS3DataSourceItem;
+
+        item.fields = [new TextField("Country")];
+
+        expect(item.dataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.dataSourceId));
+        expect(item.resourceItemDataSource).toBe(target.dataSources.find(dataSource => dataSource.id === item.resourceItem!.dataSourceId));
+        expect(item.parameters["config"].columnsConfig.map((column: any) => column.key)).toEqual(["Country"]);
     });
 
     it("saves a loaded dashboard as it was read", () => {
